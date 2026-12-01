@@ -1,0 +1,11 @@
+# 个人配置与运行时产物不进版本库
+settings.local.json
+.venv/
+__pycache__/
+*.py[cod]
+downloads/
+*.part
+*.mp4
+.test-output/
+.DS_Store
+Thumbs.db
