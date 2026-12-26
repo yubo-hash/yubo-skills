@@ -1,8 +1,10 @@
-# codex-skills
+# yubo-skills
 
 我自己写的 Agent Skills 合集。每个技能是一个独立目录，入口是 `SKILL.md`，按 Agent Skills 规范编写，**Codex CLI、Claude Code、MiniMax Code 都能直接装、直接用**。
 
 > 现在只有 1 个技能，后面会持续往里加。每个技能都是自己实际用过、跑通之后才放进来；没实测过的不会贴上来。
+
+之前的 `video-downloader-skills` 单仓库已经并入这里，视频下载技能现在的位置是 `skills/video-downloader/`。
 
 ---
 
@@ -19,8 +21,8 @@
 ### 方式一：整个仓库克隆（推荐）
 
 ```bash
-git clone https://github.com/yubo-hash/codex-skills.git
-cd codex-skills
+git clone https://github.com/yubo-hash/yubo-skills.git
+cd yubo-skills
 ```
 
 然后把需要的技能目录拷进本机的 skills 目录：
@@ -67,7 +69,7 @@ python skills/video-downloader/scripts/download.py "<分享链接或整段分享
 ## 目录结构
 
 ```
-codex-skills/
+yubo-skills/
 ├── README.md                   # 本文件：技能总览与安装说明
 ├── LICENSE                     # MIT
 ├── CONTRIBUTING.md             # 怎么往里加一个新技能

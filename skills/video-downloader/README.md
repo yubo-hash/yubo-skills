@@ -2,7 +2,7 @@
 
 根据**分享链接**下载短视频的 Agent Skill（Codex CLI / Claude Code / MiniMax Code 通用）。当前支持**抖音**与**快手**：粘贴 App 复制出来的整段分享文案，或直接给链接，自动解析短链、挑选最高可用清晰度，保存为带音轨的 MP4。
 
-> 本技能是 [codex-skills](https://github.com/yubo-hash/codex-skills) 仓库里的一个技能。只想用这一个的话，把 `skills/video-downloader/` 单独拷到自己的 skills 目录也能用。
+> 本技能是 [yubo-skills](https://github.com/yubo-hash/yubo-skills) 仓库里的一个技能。只想用这一个的话，把 `skills/video-downloader/` 单独拷到自己的 skills 目录也能用。
 
 > 项目状态：可用。抖音、快手均已端到端实测通过（详见下方「实测结果」）。后续会陆续补充其它平台与更多功能。
 
@@ -35,8 +35,8 @@
 ### 1. 获取代码
 
 ```bash
-git clone https://github.com/yubo-hash/codex-skills.git
-cd codex-skills
+git clone https://github.com/yubo-hash/yubo-skills.git
+cd yubo-skills
 ```
 
 技能代码在 `skills/video-downloader/` 下，下面所有命令都在这个目录里执行：
@@ -181,7 +181,7 @@ print(info["title"], info["play_url"])
 ## 目录结构
 
 ```
-codex-skills/
+yubo-skills/
 └── skills/
     └── video-downloader/
         ├── SKILL.md                  # Skill 入口：支持范围、默认口径、执行流程
