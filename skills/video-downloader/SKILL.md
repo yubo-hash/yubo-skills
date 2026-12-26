@@ -1,13 +1,28 @@
 ---
 name: video-downloader
-description: "下载抖音、快手、B 站（哔哩哔哩 / Bilibili）公开投稿，或仅查询视频信息。用户要将分享链接、整段分享文案、BV 号或 av 号保存为本地 MP4，或指定某一分 P 时使用。也可检查本技能的运行环境。不用于直播、图集、番剧、付费或需要登录的内容。"
+version: 1.3.0
+display_name: 抖音快手B站视频下载
+display_name_en: DouyinKuaishouBilibiliDownloader
+description: 下载抖音、快手、B 站（哔哩哔哩 / Bilibili）公开投稿并保存为本地 MP4，也可只查询视频信息。用户粘贴分享链接、整段分享文案、BV 号或 av 号，或说「下载这个视频」「保存这个视频」「B 站第几 P」时使用。不用于直播、图集、番剧、付费或需要登录的内容。
+description_zh: 把抖音、快手和 B 站的分享链接、分享文案或 BV 号下载成 MP4，自动选最高可用清晰度；B 站能只保存指定分 P，也能只查标题、时长和可用画质。
+description_en: Download public videos from Douyin, Kuaishou and Bilibili share links, share text or BV IDs, and save them as MP4 with the highest available quality. Can save a single Bilibili part, or only report title, duration and available qualities.
+examples_zh:
+- "用 video-downloader 下载我接下来发的视频，选最高清晰度存成 MP4。"
+- "用 video-downloader 查询 B 站视频 BV1Ut4y1y7iW 的第 23 P，只看标题、时长和可用画质，先别下载。"
+- "用 video-downloader 下载下一条 B 站视频，只要第 2 P，不要下载其他分集。"
+examples_en:
+- "Use video-downloader to download the video I send next, pick the highest quality and save it as MP4."
+- "Use video-downloader to look up Bilibili video BV1Ut4y1y7iW part 23, title, duration and available qualities only, do not download."
+- "Use video-downloader to download the next Bilibili video, part 2 only, skip the other parts."
+author: "Yubo"
+license: MIT
 metadata:
-  version: "1.1.0"
-  display_name: "视频下载"
+  version: "1.3.0"
+  display_name: "抖音快手B站视频下载"
   display_description: "把抖音、快手和 B 站分享链接存成 MP4，支持单独保存指定分 P。"
 ---
 
-# 视频下载
+# 抖音快手B站视频下载
 
 只处理用户有权保存的作品。仅在用户要求下载时写入视频。查询标题、作者、画质或测试链接时用 `--info`。不索取 Cookie，不处理需要登录或付费的内容。
 

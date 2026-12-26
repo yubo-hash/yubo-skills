@@ -1,0 +1,4 @@
+interface:
+  display_name: "找开源与复用"
+  short_description: "核对开源项目的功能、使用条件和维护工作，帮你决定怎么用。"
+  default_prompt: "用 $oss-reuse 查找现成的开源方案，最多给三个核实过的候选，先不要安装。"

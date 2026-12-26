@@ -1,85 +1,65 @@
-# 往这个仓库加一个技能
+# 贡献指南
 
-这个仓库是「我自己在用、并且跑通了的技能」的合集。所以收录标准很简单：**自己实际用过，链路跑通，有据可查**。
+这里收录实际用过、别人能按说明复现的技能。提交时请写清谁会用、解决什么问题、怎么验证。没有测过的环境或平台，请直接标出来。
 
----
+## 技能目录
 
-## 目录约定
+一个可单独安装的技能占一个目录。做软件套件由 `app-from-zero`、`app-doctor` 和 `oss-reuse` 组成。视频下载单独放在 `video-downloader`。
 
-一个新技能就是一个目录，放在 `skills/` 下：
-
-```
+```text
 skills/<技能名>/
-├── SKILL.md              # 入口：Agent 读的就是这个
-├── README.md             # 给人看的详细文档
-├── settings.example.json # 可选：本机配置的公开默认值样例
-├── agents/openai.yaml    # 可选：Agent 界面里的显示名
-├── scripts/              # 可选：可执行脚本
-├── references/           # 可选：环境准备、实测笔记、故障对照表
-└── tests/                # 可选：离线单元测试
+├── SKILL.md               # 助手读取的入口
+├── README.md              # 给用户看的安装步骤、示例和常见问题
+├── agents/openai.yaml     # 可选的界面信息
+├── settings.example.json  # 可公开的配置样例
+├── scripts/               # 技能调用的脚本
+├── references/            # 按需查看的说明
+├── assets/                # 模板、示例和其他运行资源
+└── tests/                 # 离线测试
 ```
 
-要求：
+- 目录名和 `SKILL.md` 的 `name` 保持一致，使用小写英文和连字符。改名时同步核对提示词、安装命令和打包清单。
+- 文件用 UTF-8 无 BOM 和 LF 换行。开头的 YAML 包含 `name`、`version`、`display_name`、`display_name_en`、`description`、`description_zh`、`description_en` 和 `author`。中英文示例各不超过 3 条。可参考 [视频下载的入口文件](skills/video-downloader/SKILL.md)。
+- 说明助手什么时候应使用技能、要执行哪些步骤、怎么判断成功，以及哪些操作需要先取得用户确认。
+- 在技能 README 里给出可以直接复制的提示词、预期结果和一条离线自检命令。涉及网络或外部工具时，写清需要哪些依赖、怎么安装和怎么排错。
+- 新增脚本时补上能重现问题的测试。第三方内容请注明来源，按原许可保留相应的 LICENSE、NOTICE 等文件。
 
-- 目录名 = `SKILL.md` 里的 `name`，小写连字符，和别的技能不重名。
-- `SKILL.md` 必须有 YAML frontmatter，至少包含 `name` 和 `description`。
-- `description` 要写清**什么时候该用这个技能**（触发条件）、**能做什么**，以及**明确不做什么**。Agent 靠这句话决定要不要用，所以别写成一堆形容词。
-- 本机配置、账号、密钥一律走 `settings.local.json`（已被 `.gitignore` 排除），公开默认值写进 `settings.example.json`。
-- 有网络依赖的技能，`README.md` 里必须写清依赖清单、安装命令和一条**自检命令**（离线能跑的那种）。
+## 运行测试
 
-## SKILL.md 推荐的写法
-
-```markdown
----
-name: <技能名>
-description: "<一句话：做什么 + 什么时候用 + 不支持什么>"
----
-
-# <中文标题>
-
-<支持范围表格>
-
-## 执行
-1. ...
-2. ...
-
-## 默认口径
-## 边界
-## 维护
-```
-
-一份好的 SKILL.md 有三个特征：
-
-1. **支持范围用表格写死**，包括「明确不支持」的那几行，别让 Agent 去猜。
-2. **默认口径写死**，比如默认清晰度、默认输出目录，别留给模型即兴发挥。
-3. **边界写死**，哪些事不该做、失败时不要瞎改代码。
-
-## 提交前自查清单
-
-- [ ] `SKILL.md` 的 `name` 和目录名一致
-- [ ] `description` 写了触发条件和不支持的范围
-- [ ] `settings.local.json` 没进版本库（`git status` 里确认）
-- [ ] 没有真实账号、密钥、内网地址、个人隐私数据
-- [ ] 依赖有明确的安装说明和自检命令
-- [ ] 有脚本的技能至少有一条离线测试（`python -m unittest discover -s tests`）
-- [ ] 根目录 `README.md` 有技能说明、独立下载入口和能直接复制的提示词
-- [ ] 更新技能后重新生成并检查对应的 ZIP
-- [ ] 提交信息按 Conventional Commits，例如 `feat(skills): 新增 xxx 技能`
-
-## 生成技能包
-
-在仓库根目录运行下方命令。打包脚本需要 Python 3.9 或更高版本，不依赖额外的包。
+在仓库根目录运行。打包和校验需要 Python 3.9 或更新版本，只使用标准库。各技能的运行依赖见各自的 README。视频合并测试需要能找到 FFmpeg。
 
 ```bash
-python install/pack.py video-downloader
+python -m pytest skills -q -rs
 ```
 
-打开 `packages/video-downloader.zip`，检查 `SKILL.md` 在第一层，并在解压后的目录执行自检。脚本按 [公开文件清单](install/pack.py) 打包，跳过本机配置、缓存和下载结果。新增资源类型时先核对清单，避免缺少依赖或打包私人文件。
+也可以在单个技能目录运行 `python -m unittest discover -s tests`。更改了报修示例时，再按照[模板说明](skills/app-from-zero/assets/starter/README.md)在新生成的项目里验证启动、保存和刷新。
 
-## 第三方内容
+## 更新公开下载包
 
-如果技能里引用、改编或依赖了别人的开源项目：
+改过技能里的代码、模板或文档后，在仓库根目录重新生成对应的包，再做校验。
 
-- 把原项目的 LICENSE / NOTICE 原样放进技能目录（例如 `skills/<技能名>/LICENSE`、`NOTICE`）。
-- 在技能 README 里写清来源项目和它自己的协议。
-- 不要把别人的作品当自己的原创发布；本仓库的 MIT 只覆盖我自己的部分。
+```bash
+python install/pack.py --bundle app-from-zero app-doctor oss-reuse
+python install/pack.py video-downloader
+python install/validate_skill.py
+```
+
+| 公开文件 | 解压后应当看到 |
+| --- | --- |
+| [app-builder-suite.zip](packages/app-builder-suite.zip?raw=true) | 三个独立的技能文件夹和 LICENSE。每个文件夹里都有 `SKILL.md`。报修模板 `assets/starter.zip` 由初始化脚本自动展开。 |
+| [video-downloader.zip](packages/video-downloader.zip?raw=true) | 根目录下的 `SKILL.md`、`scripts/`、`references/` 和配套文件。 |
+
+校验脚本默认核对所有技能入口和以上两个下载包。想单独试一个技能时，可以按下面的例子生成、检查本地单包。
+
+```bash
+python install/pack.py app-doctor
+python install/validate_skill.py app-doctor
+```
+
+## 提交前检查
+
+- [ ] 首页的下载入口、使用示例和目录名一致，解压后能按说明运行。
+- [ ] 用 [打包脚本](install/pack.py) 生成公开 ZIP。新增资源类型时检查打包清单，确认模板内没有个人资料或开发环境文件。
+- [ ] `packages/` 只提交上表的两个文件。其他本地打包结果、上架资料和头像留在本机。
+- [ ] 用 `git diff --cached --stat` 核对待提交文件。不要提交 `.env`、`settings.local.json`、密钥、数据库、下载结果或测试截图。
+- [ ] 提交标题采用 Conventional Commits，例如 `fix(skills): 修复报修单保存后刷新丢失的问题`。正文写明原因和验证结果。

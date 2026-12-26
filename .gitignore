@@ -1,3 +1,15 @@
+# 只发布供读者直接安装的两个通用包
+/packages/*
+!/packages/app-builder-suite.zip
+!/packages/video-downloader.zip
+
+# 本地上架资料、头像和专用打包工具
+/packages/workbuddy/
+/WORKBUDDY.md
+/install/pack_workbuddy.py
+/assets/app-from-zero.svg
+/assets/video-downloader.svg
+
 # Python 缓存与虚拟环境
 __pycache__/
 *.py[cod]
@@ -8,6 +20,19 @@ venv/
 
 # 技能本地配置与运行产物（可公开的默认值放在 settings.example.json）
 settings.local.json
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+explore-output/
+*.tsbuildinfo
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.log
 downloads/
 *.part
 *.mp4

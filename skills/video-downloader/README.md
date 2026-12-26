@@ -1,10 +1,19 @@
-# 视频下载
+# 抖音快手B站视频下载
 
 **抖音 · 快手 · B 站**　｜　单条保存、指定分 P、多链接依次处理
 
 从 App 点「分享 → 复制链接」，连同文案一起粘贴即可。脚本把视频保存为本地 MP4，重名自动加上 `_2`、`_3`。只想确认内容时可以先查询，不写视频文件。
 
 [环境准备](references/setup.md)　·　[命令行用法](#命令行用法)　·　[排查问题](references/troubleshooting.md)　·　[实测记录](references/notes.md)
+
+## 第一次安装
+
+把 `video-downloader.zip` 解压到 `video-downloader` 文件夹，将整个文件夹放进助手的技能目录。下载了整个仓库时可以直接用 `skills/video-downloader/`。确认能打开 `video-downloader/SKILL.md`，再开一个能运行本机命令的新会话。
+
+```text
+请用 video-downloader 检查本机依赖，先不下载视频。
+按抖音、快手和 B 站分别告诉我哪些能用，缺少的工具该怎么装。
+```
 
 ## 发给助手
 

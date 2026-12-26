@@ -1,110 +1,112 @@
 # ![Yubo Skills](assets/yubo-skills.svg)
 
-我是 [Yubo](https://github.com/yubo-hash)。这里分享我自己写的 Agent Skills，每个都能单独安装，也配了可以直接复制的提示词。
+这里有两套可以交给 AI 助手用的技能。选好你想做的事，下载对应的 ZIP，再把下面的示例发给助手。
 
-**[下载 ZIP](packages/video-downloader.zip?raw=true)**　·　[国内安装指南](#国内工具怎么装)　·　[命令行](skills/video-downloader/README.md#命令行用法)　·　[常见问题](skills/video-downloader/references/troubleshooting.md)
-
-## Skills
-
-### 视频下载 · video-downloader
-
-从 **抖音、快手、B 站** 复制分享文案，整段发给助手就行。可以直接存成 MP4，也可以只看视频信息。遇到一套几十集的 B 站课程，指定第几 P 就只保存那一集。
-
-[查看技能说明](skills/video-downloader/README.md)　·　[阅读脚本](skills/video-downloader/scripts)　·　[查看实测记录](skills/video-downloader/references/notes.md)
-
-**复制这段，下一条消息直接发链接。**
-
-```text
-用 video-downloader 下载我接下来发的视频。
-选最高清晰度，存成 MP4，重名保留两份。
-放在当前工作目录的「视频素材」文件夹。
-告诉我保存位置、实际清晰度和文件大小。
-```
-
-**想先试试？** 装好后复制下面这段。这个例子只查一条公开素材的信息，不会下载视频。
-
-```text
-用 video-downloader 查询 B 站视频
-BV1Ut4y1y7iW 的第 23 P。
-只看标题、时长和可用画质，先别下载。
-```
-
-<details>
-<summary><b>更多提示词</b>　只下某一 P · 一次处理多个链接</summary>
-
-**只保存第 2 P**
-
-```text
-用 video-downloader 下载下一条 B 站视频。
-只要第 2 P。如果没有，请告诉我共几 P。
-不要下载其他分集。
-```
-
-**整理多条分享文案**
-
-```text
-我会发几条分享文案。用 video-downloader
-逐条保存视频，放到「待剪辑」文件夹。
-用表格列出平台、标题和文件位置。
-没下成功的，单独列出原因。
-```
-
-</details>
-
-## 国内工具怎么装
-
-先下载 **[video-downloader.zip](packages/video-downloader.zip?raw=true)**。如果下载了整个仓库，先解压，再从 `packages/` 取出这个小包。需要上传文件夹时，把小包解压到 `video-downloader/`，打开就能看到 `SKILL.md` 和 `scripts/`。
-
-| 桌面工具 | 怎么装 | 怎么用 |
+| 你想做什么 | 下载 | 先看用法 |
 | --- | --- | --- |
-| [WorkBuddy](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market) | 左侧 **专家·技能·连接器 → 技能 → 添加技能 → 上传技能**，选择技能 ZIP | 到 **已安装** 确认已启用，新建任务并粘贴上面的提示词 |
-| [豆包工作](https://www.feishu.cn/content/article/7677519271848610746) | 在桌面端的 **技能** 页面选择导入本地技能，按文件选择器提示上传 ZIP 或解压后的完整文件夹 | 在能访问本机的任务中点 **更多技能**，选中视频下载，再发提示词 |
-| [千问办公](https://docs.qwenwork.cn/features/skills) | 左侧 **扩展 → 技能 → 安装技能**，上传解压后的 `SKILL.md` 和配套文件，保留目录结构 | 在对话框输入 `/` 选择技能，或直接点名 `video-downloader` |
+| 从一句话开始做软件，找现成方案，查问题、修 Bug | **[零基础做软件套件](packages/app-builder-suite.zip?raw=true)** | [试试报修登记](#零基础做软件) |
+| 保存抖音、快手、B 站的公开视频，或只查画质和时长 | **[视频下载](packages/video-downloader.zip?raw=true)** | [先查一条视频](#视频下载) |
 
-**第一次使用，先把这段发给助手。** 如果找不到导入入口，也可以在支持本机执行的任务中选中解压后的文件夹，再发这段话。
+## 怎么安装
+
+选择能读取本地文件、运行命令的 AI 助手。如果只是讨论软件需求，可以先跳过运行环境的准备。
+
+1. 下载并解压上表中需要的 ZIP。下载了整个仓库的读者可以直接在 `skills/` 里选文件夹。
+2. **做软件**可以只装 `app-from-zero`。需要单独体检或查开源项目时，再装 `app-doctor` 和 `oss-reuse`。**视频下载**请把压缩包解压到名为 `video-downloader` 的文件夹。
+3. 在助手里导入对应文件夹，或把它复制到助手的技能目录。打开每个技能文件夹，应当能直接看到 `SKILL.md` 和 `scripts/`。保留里面的所有文件，包括 `assets/` 里的压缩模板。
+4. 打开新会话，复制下面任意一段话。助手如果找不到技能，先检查有没有多套一层文件夹。
+
+不确定怎么装，可以让助手打开解压后的文件夹，再发这段话。
 
 ```text
-请打开 video-downloader 的 SKILL.md。
-先在本机检查依赖，不要下载视频。
-运行 python scripts/download.py --check
-告诉我各平台缺哪些依赖，如何安装。
+请找出这个文件夹里有哪些 SKILL.md，用中文告诉我每个技能能做什么。
+帮我把选中的技能装到当前助手的个人技能目录。遇到同名技能先跳过。
+装完告诉我如何确认它能用，缺什么工具也请说清楚。
 ```
 
-> [!NOTE]
-> 助手需要能运行本地 Python、访问视频站点并写入目标目录。只在网页里粘贴提示词，视频不会自动出现在电脑上。若客户端不支持运行脚本，可按 [本机运行指南](skills/video-downloader/references/setup.md) 操作。三款工具的入口按官方资料整理，未逐一在客户端实测。
+## 零基础做软件
 
-<details>
-<summary><b>Codex、Claude Code、MiniMax Code 和终端用户</b></summary>
+用自己的话描述每天遇到的麻烦就行。助手会帮你补齐没说清的地方，查有没有现成工具，再按你选的办法一步步做。
 
-将解压后的 `video-downloader/` 文件夹放入对应工具的技能目录，保留 `video-downloader/SKILL.md` 这一层。也可以在仓库根目录运行下面的安装脚本。默认安装到 Codex，同名目录会跳过。
+**只有一个想法，先听方案**
 
-| 工具 | 用户技能目录 |
+```text
+用 app-from-zero。我在物业前台，业主把报修发到群里，一忙就漏记。
+先看看有没有现成方案，给我三种做法，推荐最省事的一种。
+我说不清的地方，请举例让我选。等我选好再动手。
+```
+
+**想马上看到一个能点的页面**
+
+新建一个空文件夹，让助手在里面工作，再发这段话。
+
+```text
+用 app-from-zero 在新目录里启动自带的报修示例，只在本机试用。
+请先检查依赖，跑完测试，确认网页能打开后给我地址和演示账号。
+带我新增一条报修，刷新后再看记录还在不在。不要上线。
+```
+
+运行示例需要 Python 3.9+、Node.js 18+ 和 npm。首次安装依赖需要联网，数据保存在本机。示例支持登录、新增报修单和标记完成。多人协作、桌面安装包和公网部署需要另做。
+
+| 想继续做什么 | 可以直接发给助手 |
 | --- | --- |
-| Codex | `~/.codex/skills/` |
-| Claude Code | `~/.claude/skills/` |
-| MiniMax Code | `~/.minimax/skills/` |
-| 千问办公 | `~/.qwenworkcn/skills/` |
+| [把示例改成自己的项目](skills/app-from-zero/README.md) | 用 `app-from-zero` 继续。我要按“还没处理”筛选报修，做完自己试一下，告诉我在哪里点。 |
+| [查问题、修 Bug](skills/app-doctor/README.md) | 用 `app-doctor` 检查这个项目。我点了保存，刷新后记录却没了。先在测试副本里重现，修好后照原来的步骤再试一次。 |
+| [找现成软件](skills/oss-reuse/README.md) | 用 `oss-reuse` 找能登记和跟进报修的开源项目。请实际打开仓库，最多给三个，说明还缺什么、谁来维护。先别安装。 |
+
+## 视频下载
+
+从抖音、快手或 B 站复制分享链接，带着文案一起发也可以。B 站支持 BV 号、av 号和指定分 P。只保存你自己发布或已获授权的公开作品。
+
+**第一次用，先检查环境和视频信息**
+
+```text
+用 video-downloader 检查本机依赖。只看 B 站需要的部分。
+如果环境可用，查一下 BV1Ut4y1y7iW 第 23 P 的标题、时长和可用画质。
+先别下载视频。
+```
+
+**想保存视频，发完这段再贴分享链接**
+
+```text
+用 video-downloader 下载我接下来发的视频，选最高可用画质，保存为 MP4。
+放在当前工作目录的「视频素材」文件夹，遇到重名就保留两份。
+完成后告诉我文件位置、实际画质和大小。
+```
+
+平台提供的画质可能不同。下载 B 站视频需要合并音视频，抖音需要浏览器组件。缺依赖时请看[环境准备](skills/video-downloader/references/setup.md)。
+
+[只下载某一集和命令行用法](skills/video-downloader/README.md) · [常见问题](skills/video-downloader/references/troubleshooting.md) · [实测记录](skills/video-downloader/references/notes.md)
+
+## 用仓库脚本安装
+
+下载并解压整个仓库后，在含有 `install/` 和 `skills/` 的目录里运行。下面两行分别安装做软件套件和视频下载，按需选一行。
 
 **Windows PowerShell**
 
 ```powershell
-.\install\install.ps1 video-downloader
+.\install\install.ps1 -Skill app-from-zero,app-doctor,oss-reuse
+.\install\install.ps1 -Skill video-downloader
 ```
 
 **macOS / Linux**
 
 ```bash
+bash install/install.sh app-from-zero app-doctor oss-reuse
 bash install/install.sh video-downloader
 ```
 
-指定其他目录时，PowerShell 用 `-Target`，Bash 用 `--target`。更新旧版可分别加 `-Force` 或 `--force`，会覆盖同名脚本和文档，保留本机配置、虚拟环境和下载文件。
+脚本默认复制到 `~/.codex/skills/`。Bash 设置了 `CODEX_HOME` 时会使用该目录下的 `skills/`。指定其他目录可用 PowerShell 的 `-Target` 或 Bash 的 `--target`。同名技能默认跳过。确认要覆盖同名脚本和文档后，再加 `-Force` 或 `--force`。安装脚本只复制文件，依赖需要另外准备。
 
-安装脚本只复制技能文件。打开新会话后，可以发送上面的自检提示词，或自行 [准备 Python 环境](skills/video-downloader/references/setup.md)。
+## 遇到问题
 
-</details>
+可以把下面这段填好，发到 [GitHub Issues](https://github.com/yubo-hash/yubo-skills/issues)。记不清细节时，写下最后一步和看到的现象就行。发出前请遮住个人信息，不要附上密码、密钥、数据库或完整日志。
 
----
+```text
+我用的技能和 AI 助手是……
+我发了这句话，或点了这个按钮……
+我以为会看到……
+实际看到的是……
+```
 
-请只保存自己发布或已获授权的内容。遇到问题欢迎提 Issue，附上平台、链接类型和去掉个人信息的报错即可。
-
-[仓库地址](https://github.com/yubo-hash/yubo-skills)　·　[贡献指南](CONTRIBUTING.md)　·　[MIT 许可](LICENSE)
+[贡献与打包指南](CONTRIBUTING.md) · [MIT 许可](LICENSE) · [Yubo](https://github.com/yubo-hash)
