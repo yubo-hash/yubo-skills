@@ -77,7 +77,9 @@ foreach ($name in $selected) {
         Remove-Item -LiteralPath $dstFull -Recurse -Force
     }
 
-    Copy-Item -LiteralPath $src -Destination $dst -Recurse
+    # 用 robocopy 拷贝，顺带排除 Python 缓存
+    $null = robocopy $src $dst /E /XD __pycache__ /XF *.pyc /NFL /NDL /NJH /NJS /NP
+    if ($LASTEXITCODE -ge 8) { throw "复制 $name 失败（robocopy 退出码 $LASTEXITCODE）" }
     Write-Host "[安装] $name -> $dst" -ForegroundColor Green
 }
 

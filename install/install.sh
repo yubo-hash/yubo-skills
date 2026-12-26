@@ -76,6 +76,9 @@ for name in "${selected[@]}"; do
     rm -rf "$dst"
   fi
   cp -R "$src" "$dst"
+  # 去掉 Python 缓存
+  find "$dst" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
+  find "$dst" -name '*.pyc' -type f -delete 2>/dev/null || true
   echo "[安装] $name -> $dst"
 done
 
