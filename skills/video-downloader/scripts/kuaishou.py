@@ -39,11 +39,12 @@ def _apollo_state(html):
             return None
 
 
-def _collect_photo(client):
+def _collect_photo(client, photo_id):
     """从 defaultClient 里找出作品节点与多清晰度信息。"""
     photo_key = None
     for k, v in client.items():
-        if isinstance(v, dict) and v.get("__typename") == "VisionVideoDetailPhoto":
+        if (isinstance(v, dict) and v.get("__typename") == "VisionVideoDetailPhoto"
+                and str(v.get("id") or k.split(":")[-1]) == photo_id):
             photo_key = k
             break
     if photo_key is None:
@@ -165,7 +166,7 @@ def parse(photo_id, page_url=None, quality="best", timeout=25, retries=3, author
 
     state, _html = _fetch_state(page_url, timeout=timeout, retries=retries)
     client = state.get("defaultClient") or {}
-    photo, cands = _collect_photo(client)
+    photo, cands = _collect_photo(client, photo_id)
     if photo is None:
         typename = {v.get("__typename") for v in client.values()
                     if isinstance(v, dict) and v.get("__typename")}
@@ -181,7 +182,7 @@ def parse(photo_id, page_url=None, quality="best", timeout=25, retries=3, author
     if quality.isdigit():
         want = int(quality)
         for c in cands:
-            if c.get("height") == want:
+            if want in (c.get("height"), c.get("width")):
                 picked = c
                 break
     elif quality == "h264":
@@ -205,7 +206,8 @@ def parse(photo_id, page_url=None, quality="best", timeout=25, retries=3, author
         "duration": photo.get("duration") or 0,
         "cover": _find_cover(client, photo),
         "play_url": picked["url"],
-        "play_urls": [c["url"] for c in cands],
+        "play_urls": [picked["url"]],
+        "codec": picked["codec"],
         "quality": picked.get("gear") or "",
         "height": picked.get("height") or 0,
         "bit_rate": picked.get("bit_rate") or 0,

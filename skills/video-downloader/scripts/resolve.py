@@ -8,7 +8,7 @@
 """
 
 import re
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import parse_qs, urljoin, urlparse
 
 # 从整段分享文案里抽链接（抖音/快手文案里常混着中文、表情、序号）
 URL_RE = re.compile(r"https?://[^\s一-鿿，。！？、；：\"'<>（）()【】\[\]]+", re.I)
@@ -16,13 +16,16 @@ URL_RE = re.compile(r"https?://[^\s一-鿿，。！？、；：\"'<>（）()【�
 # 平台短链域名
 DOUYIN_SHORT = ("v.douyin.com",)
 KUAISHOU_SHORT = ("v.kuaishou.com",)
+BILIBILI_SHORT = ("b23.tv",)
+BILIBILI_HOSTS = ("bilibili.com", "m.bilibili.com") + BILIBILI_SHORT
+BILIBILI_ID = re.compile(r"(?i:bv)[A-Za-z0-9]{10}|(?i:av)[1-9][0-9]{0,18}")
 
 # 平台主域名
 DOUYIN_HOSTS = ("douyin.com", "iesdouyin.com")
 KUAISHOU_HOSTS = ("kuaishou.com", "chenzhongtech.com", "kuaishou.cn")
 
 # 已知分享短链 host 前缀（用于判断「是否短链」）
-SHORT_HOSTS = DOUYIN_SHORT + KUAISHOU_SHORT
+SHORT_HOSTS = DOUYIN_SHORT + KUAISHOU_SHORT + BILIBILI_SHORT
 
 
 def extract_urls(text):
@@ -39,8 +42,13 @@ def extract_urls(text):
 
 def _host(url):
     try:
-        h = urlparse(url).netloc.lower()
-    except Exception:
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or parsed.username is not None:
+            return ""
+        if parsed.port not in (None, 80, 443):
+            return ""
+        h = parsed.hostname or ""
+    except ValueError:
         return ""
     return h[4:] if h.startswith("www.") else h
 
@@ -51,7 +59,7 @@ def is_short_link(url):
 
 
 def platform_of(url):
-    """粗判平台：'douyin' / 'kuaishou' / None"""
+    """按域名识别平台，作品 ID 另行校验。"""
     h = _host(url)
     if not h:
         return None
@@ -59,7 +67,30 @@ def platform_of(url):
         return "douyin"
     if any(h == d or h.endswith("." + d) for d in KUAISHOU_HOSTS):
         return "kuaishou"
+    if h in BILIBILI_HOSTS:
+        return "bilibili"
     return None
+
+
+def extract_bilibili_id(url):
+    """只接收普通投稿视频页。BV 号主体区分大小写。"""
+    path = urlparse(url).path
+    if not path.startswith("/video/"):
+        return None
+    vid = path[len("/video/"):].rstrip("/")
+    if not BILIBILI_ID.fullmatch(vid):
+        return None
+    return ("BV" if vid[:2].lower() == "bv" else "av") + vid[2:]
+
+
+def bilibili_page(url, source_url):
+    for link in (url, source_url):
+        values = parse_qs(urlparse(link).query, keep_blank_values=True).get("p")
+        if values is not None:
+            if len(values) != 1 or not re.fullmatch(r"[1-9][0-9]{0,5}", values[0]):
+                raise ValueError("B 站分 P 参数 p 必须是正整数")
+            return int(values[0])
+    return 1
 
 
 def extract_douyin_id(url):
@@ -124,91 +155,63 @@ def kuaishou_author_id(url):
             return v[0]
     return None
 
-def expand(url, session=None, timeout=20):
-    """展开分享短链。
 
-    返回 dict: {final_url, aweme_id?, photo_id?, platform}
-    快手短链必须只跟第一跳：它的第二跳指向 CDN 域名（chenzhongtech.com），
-    跟到底会拿到非 HTML 页面，解析不出 __APOLLO_STATE__。
-    """
+def expand(url, session=None, timeout=20):
+    """仅沿同平台的短链跳转，命中作品页即停，不访问后续 CDN。"""
     import requests
 
-    s = session or requests.Session()
-    s.headers.update({
-        "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                       "(KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"),
-    })
+    plat = platform_of(url)
+    if not plat or not is_short_link(url):
+        raise ValueError("无法识别短链")
+    client = session or requests
     cur = url
-    hops = 0
-    while hops < 6:
-        hops += 1
+    for _ in range(6):
         try:
-            r = s.get(cur, timeout=timeout, allow_redirects=False)
-        except Exception:
-            break
-        if r.status_code in (301, 302, 303, 307, 308):
-            loc = r.headers.get("Location", "")
-            if not loc:
-                break
-            nxt = requests.compat.urljoin(cur, loc)
-            # 快手：命中作品页就停，不要再跳 CDN
-            if "/short-video/" in nxt or "/video/" in nxt:
-                cur = nxt
-                break
-            cur = nxt
-            continue
-        break
-
-    plat = platform_of(cur) or platform_of(url)
-    out = {"final_url": cur, "platform": plat}
-    if plat == "douyin":
-        out["aweme_id"] = extract_douyin_id(cur) or extract_douyin_id(url)
-    elif plat == "kuaishou":
-        out["photo_id"] = extract_kuaishou_id(cur) or extract_kuaishou_id(url)
-    return out
+            r = client.get(cur, timeout=timeout, allow_redirects=False,
+                           headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                                                  "AppleWebKit/537.36 Chrome/142.0.0.0 Safari/537.36"})
+        except requests.RequestException as exc:
+            raise ValueError("短链访问失败，请检查网络或提供完整作品链接") from exc
+        if r.status_code not in (301, 302, 303, 307, 308) or not r.headers.get("Location"):
+            raise ValueError(f"短链未跳转到作品页（HTTP {r.status_code}），请复制完整链接")
+        nxt = urljoin(cur, r.headers["Location"])
+        if platform_of(nxt) != plat:
+            raise ValueError("短链跳转到了其他站点，请提供完整作品链接")
+        cur = nxt
+        if not is_short_link(cur):
+            return {"platform": plat, "final_url": cur}
+    raise ValueError("短链跳转次数过多，请复制完整作品链接")
 
 
 def resolve(text_or_url, session=None):
-    """把用户给的分享文案/链接解析成结构化结果。
-
-    返回 list[dict]，每项含 platform / aweme_id / photo_id / final_url。
-    """
-    urls = extract_urls(text_or_url)
-    if not urls and text_or_url:
-        urls = [text_or_url.strip()]
+    """接收分享文案或单个 BV/av 号。一个链接出错不影响其余链接。"""
+    text = (text_or_url or "").strip()
+    if BILIBILI_ID.fullmatch(text):
+        text = f"https://www.bilibili.com/video/{text}"
     results = []
-    for u in urls:
-        plat = platform_of(u)
-        if plat is None:
-            # 可能是短链，短链域名已登记；若都不是则尝试展开后再判
-            if is_short_link(u):
-                plat = platform_of(u)
+    for source in extract_urls(text):
+        plat = platform_of(source)
+        item = {"source_url": source, "platform": plat}
+        results.append(item)
+        try:
+            if not plat:
+                raise ValueError("不支持的平台（当前支持抖音、快手和 B 站）")
+            url = source
+            if is_short_link(source):
+                url = item["final_url"] = expand(source, session=session)["final_url"]
+            if plat == "douyin":
+                video_id = item["aweme_id"] = extract_douyin_id(url)
+            elif plat == "kuaishou":
+                video_id = item["photo_id"] = extract_kuaishou_id(url)
+                item["author_id"] = kuaishou_author_id(url) or kuaishou_author_id(source)
+                item["page_url"] = url
             else:
-                results.append({"platform": None, "source_url": u,
-                                "error": "不支持的平台（当前仅支持抖音与快手）"})
-                continue
-        info = {"source_url": u, "platform": plat}
-        if plat == "douyin":
-            aid = extract_douyin_id(u)
-            if not aid:
-                exp = expand(u, session=session)
-                aid = exp.get("aweme_id")
-                info["final_url"] = exp.get("final_url")
-            info["aweme_id"] = aid
-        else:
-            pid = extract_kuaishou_id(u)
-            # 快手页面必须带 authorId，缺失时先展开短链取完整查询串
-            if not pid or not kuaishou_author_id(u):
-                exp = expand(u, session=session)
-                pid = pid or exp.get("photo_id")
-                if exp.get("final_url"):
-                    info["final_url"] = exp["final_url"]
-            info["photo_id"] = pid
-            info["author_id"] = (kuaishou_author_id(u)
-                                 or kuaishou_author_id(info.get("final_url", "")))
-            # 展开后的完整地址优先（短链本身不带 authorId）
-            info["page_url"] = info.get("final_url") or u
-        if not info.get("aweme_id") and not info.get("photo_id"):
-            info["error"] = "未能从链接中提取作品 ID"
-        results.append(info)
+                video_id = item["video_id"] = extract_bilibili_id(url)
+                if not video_id:
+                    raise ValueError("请提供 B 站普通投稿视频的 BV/av 链接，不支持直播、番剧或合集页")
+                item["page"] = bilibili_page(url, source)
+            if not video_id:
+                raise ValueError("未能从链接中提取作品 ID，请提供单条视频的分享链接")
+        except ValueError as exc:
+            item["error"] = str(exc)
     return results

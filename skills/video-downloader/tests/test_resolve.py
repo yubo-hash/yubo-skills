@@ -8,6 +8,7 @@
 import os
 import sys
 import unittest
+from unittest.mock import Mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 
@@ -47,7 +48,7 @@ class TestPlatformDetection(unittest.TestCase):
 
     def test_unsupported(self):
         self.assertIsNone(resolve.platform_of("https://www.ixigua.com/123"))
-        self.assertIsNone(resolve.platform_of("https://www.bilibili.com/video/BV1xx"))
+        self.assertIsNone(resolve.platform_of("https://www.bilibili.com.example.com/video/BV1xx"))
         self.assertIsNone(resolve.platform_of("https://example.com/x"))
 
 
@@ -90,9 +91,13 @@ class TestKuaishouId(unittest.TestCase):
 class TestResolve(unittest.TestCase):
     def test_douyin_share_text(self):
         text = ("看看这个作品 https://v.douyin.com/iLYNG8vA/ 复制此链接打开Dou音搜索")
-        items = resolve.resolve(text)
+        session = Mock()
+        session.get.return_value = Mock(
+            status_code=302, headers={"Location": "https://www.iesdouyin.com/share/video/7315711007567924489/"})
+        items = resolve.resolve(text, session=session)
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0]["platform"], "douyin")
+        self.assertEqual(items[0]["aweme_id"], "7315711007567924489")
 
     def test_unsupported_platform_reported(self):
         items = resolve.resolve("https://www.ixigua.com/12345")

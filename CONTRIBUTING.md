@@ -62,8 +62,19 @@ description: "<一句话：做什么 + 什么时候用 + 不支持什么>"
 - [ ] 没有真实账号、密钥、内网地址、个人隐私数据
 - [ ] 依赖有明确的安装说明和自检命令
 - [ ] 有脚本的技能至少有一条离线测试（`python -m unittest discover -s tests`）
-- [ ] 根目录 `README.md` 的技能列表里补上了这一行
+- [ ] 根目录 `README.md` 有技能说明、独立下载入口和能直接复制的提示词
+- [ ] 更新技能后重新生成并检查对应的 ZIP
 - [ ] 提交信息按 Conventional Commits，例如 `feat(skills): 新增 xxx 技能`
+
+## 生成技能包
+
+在仓库根目录运行下方命令。打包脚本需要 Python 3.9 或更高版本，不依赖额外的包。
+
+```bash
+python install/pack.py video-downloader
+```
+
+打开 `packages/video-downloader.zip`，检查 `SKILL.md` 在第一层，并在解压后的目录执行自检。脚本按 [公开文件清单](install/pack.py) 打包，跳过本机配置、缓存和下载结果。新增资源类型时先核对清单，避免缺少依赖或打包私人文件。
 
 ## 第三方内容
 

@@ -1,3 +1,4 @@
 interface:
-  display_name: 视频下载
-  short_description: 从抖音或快手分享链接保存可访问的视频。
+  display_name: "视频下载"
+  short_description: "把抖音、快手和 B 站分享链接保存为 MP4，可指定分 P。"
+  default_prompt: "用 $video-downloader 把我发来的视频保存为 MP4，告诉我实际清晰度和文件位置。"

@@ -1,3 +1,4 @@
 requests==2.34.2
 playwright==1.61.0
 json_repair==0.64.9
+imageio-ffmpeg==0.8.2

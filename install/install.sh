@@ -9,17 +9,17 @@ SELECTED=()
 
 usage() {
   cat <<'EOF'
-用法：./install/install.sh [选项] [技能名...]
+用法：bash install/install.sh [选项] [技能名...]
 
 选项：
   -t, --target DIR   目标 skills 目录，默认 ${CODEX_HOME:-$HOME/.codex}/skills
-  -f, --force        覆盖已存在的同名技能目录
+  -f, --force        更新同名技能文件，保留本机配置
   -h, --help         显示本帮助
 
 示例：
-  ./install/install.sh                          # 安装全部技能
-  ./install/install.sh video-downloader         # 只装一个
-  ./install/install.sh -t "$HOME/.claude/skills" # 装到 Claude Code
+  bash install/install.sh                          # 安装全部技能
+  bash install/install.sh video-downloader         # 只装一个
+  bash install/install.sh -t "$HOME/.claude/skills" # 装到 Claude Code
 EOF
 }
 
@@ -47,14 +47,19 @@ fi
 mkdir -p "$TARGET"
 TARGET="$(cd "$TARGET" && pwd)"
 
-mapfile -t available < <(find "$SKILLS_SRC" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort)
+available=()
+for dir in "$SKILLS_SRC"/*; do
+  if [[ -f "$dir/SKILL.md" ]]; then
+    available+=("${dir##*/}")
+  fi
+done
 
 if [[ ${#SELECTED[@]} -eq 0 ]]; then
   selected=("${available[@]}")
 else
   selected=("${SELECTED[@]}")
   for name in "${selected[@]}"; do
-    if [[ ! " ${available[*]} " =~ " ${name} " ]]; then
+    if [[ ! "$name" =~ ^[a-z0-9-]+$ || ! -f "$SKILLS_SRC/$name/SKILL.md" ]]; then
       echo "仓库里没有这个技能：$name" >&2
       echo "现有：${available[*]}" >&2
       exit 1
@@ -62,9 +67,14 @@ else
   done
 fi
 
+installed=()
 for name in "${selected[@]}"; do
   src="$SKILLS_SRC/$name"
   dst="$TARGET/$name"
+  if [[ -L "$dst" || "$src" -ef "$dst" ]]; then
+    echo "拒绝覆盖此路径：$dst" >&2
+    exit 1
+  fi
   if [[ -e "$dst" ]]; then
     if [[ "$FORCE" -ne 1 ]]; then
       echo "[跳过] $dst 已存在（加 --force 覆盖）"
@@ -73,15 +83,19 @@ for name in "${selected[@]}"; do
     # 只允许覆盖「目标目录直属、且含 SKILL.md」的子目录
     [[ "$(dirname "$dst")" == "$TARGET" ]] || { echo "拒绝覆盖目标目录之外的路径：$dst" >&2; exit 1; }
     [[ -f "$dst/SKILL.md" ]] || { echo "拒绝覆盖：$dst 里没有 SKILL.md，它可能不是技能目录" >&2; exit 1; }
-    rm -rf "$dst"
   fi
-  cp -R "$src" "$dst"
-  # 去掉 Python 缓存
-  find "$dst" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
-  find "$dst" -name '*.pyc' -type f -delete 2>/dev/null || true
+  mkdir -p "$dst"
+  tar -C "$src" --exclude=__pycache__ --exclude=.venv --exclude=venv --exclude=downloads \
+    --exclude=.pytest_cache --exclude=.test-output --exclude=.git --exclude=settings.local.json \
+    --exclude='*.pyc' --exclude='*.mp4' --exclude='*.part' -cf - . | tar -C "$dst" -xf -
+  installed+=("$name")
   echo "[安装] $name -> $dst"
 done
 
 echo
-echo "完成。已安装：${selected[*]}"
-echo "如果 Agent 里没看到新技能，重启或刷新一下会话。"
+if [[ ${#installed[@]} -gt 0 ]]; then
+  echo "完成。已安装：${installed[*]}"
+  echo "如果 Agent 里没看到新技能，重启或刷新一下会话。"
+else
+  echo "没有安装或更新任何技能。"
+fi
