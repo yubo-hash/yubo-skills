@@ -1,0 +1,19 @@
+# Python 缓存与虚拟环境
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.test-output/
+
+# 技能本地配置与运行产物（可公开的默认值放在 settings.example.json）
+settings.local.json
+downloads/
+*.part
+*.mp4
+
+# 编辑器与系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

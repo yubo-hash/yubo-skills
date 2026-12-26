@@ -1,0 +1,3 @@
+interface:
+  display_name: 视频下载
+  short_description: 从抖音或快手分享链接保存可访问的视频。
