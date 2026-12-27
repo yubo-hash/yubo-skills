@@ -1,18 +1,21 @@
 # 桌面行情挂件
 
-在桌面上放一个小挂件，显示 **ETH/USDT 等加密货币、A 股指数与个股、黄金白银、基金 ETF** 的实时行情。
-能自己勾选要显示哪些标的；**某一类资产的网络取不到时，会直接写「当前网络不支持」并说明是哪个数据源不通**，不会编一个数字糊弄你。
+工作时把行情贴在桌面，想随时看到就切到置顶。可以只留 ETH/USDT 和伦敦金，也能在设置里选 A 股、指数、ETF 或场外基金。
 
-- 数据全部在本机抓取，不上传任何东西。
-- 依赖只有 Python 和 Pillow，不装别的东西。
-- 桌面小挂件在 Windows 上是原生分层窗口：真透明、圆角、柔和投影，可点穿透，不抢焦点。
+<img src="assets/preview.png" alt="深色挂件显示 ETH/USDT 和伦敦金两行示例行情" width="620">
 
-## 一分钟装上
+*配图由挂件绘制，价格和涨跌幅仅作示例。*
 
-**Windows**
+[安装](#安装)　·　[改自选](#改自选)　·　[找回挂件](#找回挂件)　·　[数据来源](#数据来源)　·　[故障排查](references/troubleshooting.md)
+
+## 安装
+
+准备 Python 3.8 或更高版本、Tk 和 Pillow。解压下载包，在能看到 `SKILL.md` 和 `scripts` 的目录打开终端。只想先检查环境，给安装命令加 `-Check` 或 `--check`。
+
+**Windows PowerShell**
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 ```
 
 **macOS / Linux**
@@ -21,111 +24,68 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 bash scripts/install.sh
 ```
 
-脚本做四件事：
+安装脚本把程序放在 `~/.market-ticker/app`，生成 MCP 配置，随后启动后台服务和挂件。Windows 使用原生窗口，macOS 和 Linux 使用 Tk，需要图形桌面。只安装文件、不启动程序可以加 `-NoLaunch` 或 `--no-launch`。
 
-1. 把程序复制到 `~/.market-ticker/app`（自包含，不依赖这个仓库还在不在）。
-2. 在 Codex 里注册成插件，重启 Codex 后就能用 `@行情挂件`。
-3. 给 MiniMax Code、z code、豆包等生成 MCP 配置片段：`~/.market-ticker/adapters/mcp.json`。
-4. 拉起后台服务和桌面挂件。
-
-装完看一眼有没有装好：
-
-```powershell
-python scripts\selfcheck.py
-```
-
-这条命令离线跑，不改任何配置，会报告 Python 版本、Pillow、后台服务、挂件进程和当前自选列表。
-
-**想先看看会装成什么样**，加 `-Check`（PowerShell）或 `--check`（Bash），它只检查不改动。
-
-## 装完怎么用
-
-挂件在桌面右下角，右键有四个菜单项：
-
-| 菜单 | 作用 |
+| 你用的助手 | 怎么接入 |
 | --- | --- |
-| 立即刷新 | 马上拉一次行情 |
-| 设置… | 弹图形设置窗口：勾选标的、刷新间隔、配色、位置、置顶、点击穿透、不透明度 |
-| 隐藏挂件 | 藏起来，进程还在 |
-| 退出挂件 | 关掉挂件进程 |
+| Codex | Windows 脚本默认尝试注册。Bash 加 `--codex`。看到“已注册插件”后重启 Codex，输入 `@行情挂件`。若提示未自动注册，请按提示安装或使用 MCP 配置。 |
+| MiniMax Code、Z Code、WorkBuddy、豆包等 | 在支持本地 stdio MCP 的版本中导入 `~/.market-ticker/adapters/mcp.json` 里的服务条目。各客户端入口和支持情况见[接入说明](references/setup.md)。 |
 
-拖动挂件可以换位置，位置会被记住。
+在刚才的解压目录运行自检。它只查本机依赖、进程和自选，不向行情网站发请求。系统使用 `python3` 时，把下文的 `python` 换成 `python3`。
 
-### 藏起来之后怎么找回来
-
-```powershell
-python -m market_ticker overlay show    # 显示
-python -m market_ticker overlay hide    # 隐藏
-python -m market_ticker overlay         # 重新启动一个挂件进程
+```bash
+python scripts/selfcheck.py
 ```
 
-也可以直接跟助手说「显示行情挂件」「把 ETH 加到挂件」。
+## 改自选
 
-## 给助手的话术
-
-**先查价**
-
-```text
-用 market-ticker 查一下 ETH/USDT 现在多少钱，涨了还是跌了。
-```
-
-预期：给出价格、涨跌幅和实际用的数据源；网络不通时会说明是哪个源不通。
-
-**换成我要的标的**
+右键挂件，点 **设置**。搜索名称或代码，点一下选中，再点取消。切换搜索词会保留已选项，最后点 **保存**。也可以把下面任意一句发给已接入的助手。
 
 ```text
 用 market-ticker 把自选改成 ETH/USDT 和伦敦金，其他的都去掉。
+查一下 ETH/USDT 永续合约的价格、涨跌幅和来源。
+检查这台电脑能否访问加密货币、A 股和黄金的数据源。
 ```
 
-预期：自选只剩这两项，桌面挂件随之变成两行。
-
-**问这台机器能看什么**
-
-```text
-用 market-ticker 检查一下这台电脑的网络现在能不能看加密货币、A 股和黄金。
-```
-
-预期：逐类给出「可用 / 被拦截 / 不支持」和原因。
-
-## 命令行
-
-```powershell
-python -m market_ticker doctor                 # 自检各数据源通不通、走的哪条线路
-python -m market_ticker quotes ETH 茅台 上证指数  # 在终端看行情
-python -m market_ticker catalog 黄金            # 搜可添加的标的
-python -m market_ticker config                  # 看全部设置
-python -m market_ticker config overlay_mode topmost   # 改成置顶
-python -m market_ticker daemon                  # 后台服务（127.0.0.1:8756）
-python -m market_ticker overlay                 # 桌面挂件
-python -m market_ticker settings                # 单独打开图形设置窗口
-```
-
-## 依赖
-
-| 依赖 | 版本 | 说明 |
-| --- | --- | --- |
-| Python | 3.8+ | 安装脚本会自动找 `python` / `python3` / `py` |
-| Pillow | 任意版本 | 只用来画卡片，`pip install pillow` |
-
-桌面小挂件只在 Windows 上有原生实现；macOS 和 Linux 会用 Tk 版本显示，透明靠色键，观感略有差别。
-
-需要代理才能访问的行情源，见 [环境准备](references/setup.md)。取不到数据时怎么排查，见 [常见问题](references/troubleshooting.md)。
-
-## 数据从哪来
-
-| 类别 | 数据源（按顺序尝试） |
+| 你想要的效果 | 操作 |
 | --- | --- |
-| 加密货币 | Binance → OKX → Bybit → CoinGecko |
-| A 股指数与个股、场内 ETF | 腾讯 → 新浪 → 东方财富 |
-| 黄金白银、外汇 | 伦敦金银业协会（现货价） |
+| 不挡工作窗口 | 选 **贴桌面**。默认在右下角，普通窗口会盖住它。 |
+| 一直看得见 | 选 **置顶**。Windows 可以同时打开 **点击穿透**，鼠标直接点到下层窗口。 |
+| 移到别处 | 关闭点击穿透，拖动挂件，或在设置里选一个角。 |
+| 临时收起 | 右键选 **隐藏挂件**。选 **退出挂件** 会结束挂件进程。 |
 
-同一类资产里某个源失败会自动换下一个；全都失败才会显示「当前网络不支持」。
-线路策略 `proxy_mode`：`auto`（默认，每个源自己在系统代理和直连之间挑走得通的那条）、`system`、`direct`、`custom`。
+## 找回挂件
 
-## 更多
+**只是隐藏了**，直接对助手说「显示行情挂件」。**开了点击穿透**，说「打开行情挂件设置」就能改回去。
 
-- [环境准备](references/setup.md)：代理、Python 路径、换数据源
-- [常见问题](references/troubleshooting.md)：挂件看不见、点击穿透、高分屏、网络不支持
-- [实测记录](references/notes.md)：各数据源在不同网络下的实际表现
+也可以用终端。先进入安装目录，之后再运行 `python -m market_ticker` 开头的命令。
 
-MIT 许可。
+```bash
+cd ~/.market-ticker/app
+python -m market_ticker overlay show
+```
+
+| 自检结果或需求 | 在安装目录的 `app` 下运行 |
+| --- | --- |
+| 挂件进程已退出 | `python -m market_ticker overlay` |
+| 后台服务未运行 | `python -m market_ticker daemon` |
+| 打开设置 | `python -m market_ticker settings` |
+| 临时置顶，便于找到 | `python -m market_ticker config overlay_mode topmost` |
+| 查询 ETH 和伦敦金 | `python -m market_ticker quotes ETH 伦敦金` |
+| 检查网络 | `python -m market_ticker doctor` |
+
+直接运行 `daemon` 和 `overlay` 会占用当前终端。也可以回到解压目录重跑安装脚本，它会检查并启动缺少的进程，保留已有设置。
+
+## 数据来源
+
+| 查询内容 | 程序按顺序尝试的来源 |
+| --- | --- |
+| ETH/USDT 等交易对 | Binance → OKX → Bybit。默认 U 本位永续合约，可以切换现货。 |
+| 单独查询 USDT 等稳定币 | CoinGecko 的美元参考价 |
+| 伦敦金、伦敦银等 | 新浪财经 → 腾讯财经 |
+| A 股、指数、场内 ETF | 腾讯财经 → 新浪财经 → 东方财富 |
+| 场外基金 | 天天基金的基金资料和历史净值接口，按已公布的净值日期查看 |
+
+挂件默认每 30 秒刷新。卡片时间是本机取数时间，行情可能延迟，休市期间可能显示最近一次报价。网络取不到某个标的时，该行显示「网络不支持」。要看具体失败的来源，请让助手查询该标的。
+
+[依赖和代理设置](references/setup.md)　·　[常见问题](references/troubleshooting.md)　·　[验证记录](references/notes.md)　·　MIT 许可

@@ -3,10 +3,9 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "market-ticker"))
+APP_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "assets", "market-ticker")
+sys.path.insert(0, APP_PATH if os.path.isdir(APP_PATH) else APP_PATH + ".zip")
 
 from market_ticker import catalog, providers  # noqa: E402
 from market_ticker.util import NetKind, to_float  # noqa: E402

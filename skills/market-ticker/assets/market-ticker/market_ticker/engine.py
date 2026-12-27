@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from typing import Any, Dict, List, Optional, Sequence
 
 from . import catalog
@@ -24,8 +24,6 @@ STATUS_STALE = "stale"
 
 #: 探测失败后多久不再重试这个数据源
 PROVIDER_COOLDOWN = 30.0
-#: 探测成功的缓存时间
-PROVIDER_OK_TTL = 120.0
 #: 行情结果的缓存时间下限
 QUOTE_MIN_TTL = 5.0
 #: 一轮抓取的整体时限（秒）——网络不通时要尽快给出「不支持」的结论
@@ -63,7 +61,7 @@ class Engine:
         self.settings = settings
         self._lock = threading.RLock()
         self._provider_status: Dict[str, Dict[str, Any]] = {}
-        self._quote_cache: Dict[str, QuoteResult] = {}
+        self._quote_cache: Dict[str, tuple] = {}
         self._pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="mt-fetch")
 
     # -- 数据源可用性 ----------------------------------------------------
@@ -84,9 +82,9 @@ class Engine:
         if not state:
             return True
         age = time.time() - state.get("checked_at", 0)
-        if state["status"] == NetKind.OK:
-            return age < PROVIDER_OK_TTL
-        return age >= PROVIDER_COOLDOWN
+        return state["status"] not in (
+            NetKind.BLOCKED, NetKind.UNREACHABLE, NetKind.RATE_LIMITED
+        ) or age >= PROVIDER_COOLDOWN
 
     def probe(self, force: bool = False) -> Dict[str, Dict[str, Any]]:
         """探测全部数据源。"""
@@ -134,6 +132,9 @@ class Engine:
         classes: Dict[str, Dict[str, Any]] = {}
         for cls in catalog.CLASS_ORDER:
             members = [p for p in PROVIDERS.values() if cls in p.classes]
+            if cls == "crypto":
+                # 稳定币美元参考价和现货探测成功，不能说明合约线路可用。
+                members = [p for p in members if p.market == settings.get("market_type", "perp")]
             reachable = [
                 p.key
                 for p in members
@@ -148,7 +149,7 @@ class Engine:
                 p.key
                 for p in members
                 if providers_state[p.key]["status"]
-                in (NetKind.UNREACHABLE, NetKind.NOT_FOUND)
+                == NetKind.UNREACHABLE
             ]
             unknown = [
                 p.key
@@ -162,6 +163,9 @@ class Engine:
                 # 还有数据源没试过，不能急着下「不支持」的结论
                 status = "unknown"
                 summary = f"{catalog.CLASS_LABELS[cls]}尚未探测"
+            elif len(blocked) + len(unreachable) != len(members):
+                status = "error"
+                summary = f"{catalog.CLASS_LABELS[cls]}数据源返回异常"
             elif blocked and not unreachable:
                 status = "blocked"
                 summary = f"{catalog.CLASS_LABELS[cls]}接口被当前网络/地区限制访问"
@@ -211,6 +215,7 @@ class Engine:
                 pending = {}
                 break
             groups: Dict[str, List[Dict[str, Any]]] = {}
+            next_pending: Dict[str, Dict[str, Any]] = {}
             for symbol_id, item in pending.items():
                 chain = providers_for(item, settings)
                 if depth >= len(chain):
@@ -228,22 +233,28 @@ class Engine:
                         }
                     )
                     # 冷却中的数据源直接跳到下一个备选
+                    next_pending[symbol_id] = item
                     continue
                 groups.setdefault(provider_key, []).append(item)
 
-            if not groups:
-                for symbol_id, item in pending.items():
-                    results.setdefault(
-                        symbol_id, self._failure_result(item, attempts[symbol_id])
-                    )
-                break
-
-            next_pending: Dict[str, Dict[str, Any]] = {}
+            # 互不依赖的数据源同时取价，避免币价超时拖累同一张卡片里的黄金。
+            jobs = {}
             for provider_key, group in groups.items():
                 provider = PROVIDERS[provider_key]
+                batches = [group] if provider.fetch_many else [[item] for item in group]
+                for batch in batches:
+                    job = self._pool.submit(provider.fetch_batch, batch, settings)
+                    jobs[job] = provider, batch
+            if jobs:
+                wait(jobs, timeout=max(0.0, deadline - time.time()))
+            for job, (provider, group) in jobs.items():
+                provider_key = provider.key
                 group_error: Optional[Dict[str, Any]] = None
                 try:
-                    quotes = provider.fetch_batch(group, settings)
+                    if not job.done():
+                        job.cancel()
+                        raise FetchError(NetKind.UNREACHABLE, "本轮取价超时")
+                    quotes = job.result()
                 except FetchError as exc:
                     self._mark_provider(provider_key, exc.kind, exc.message)
                     group_error = {
@@ -363,13 +374,19 @@ class Engine:
 
         ttl = max(float(self.settings.get("refresh_seconds", 30)), QUOTE_MIN_TTL)
         settings = self.settings.all()
+        signatures = {
+            item["id"]: (settings.get("proxy_mode"), settings.get("proxy"),
+                         tuple(providers_for(item, settings)))
+            for item in items
+        }
         results: List[QuoteResult] = []
         to_fetch: List[Dict[str, Any]] = []
         with self._lock:
             for item in items:
-                cached = self._quote_cache.get(item["id"])
+                signature, cached = self._quote_cache.get(item["id"], (None, None))
                 if (
                     not force
+                    and signature == signatures[item["id"]]
                     and cached
                     and cached.status == STATUS_OK
                     and time.time() - (cached.updated_at or 0) < ttl
@@ -383,6 +400,8 @@ class Engine:
             for item in to_fetch:
                 result = fetched.get(item["id"])
                 if result is not None:
+                    with self._lock:
+                        self._quote_cache[item["id"]] = signatures[item["id"]], result
                     results.append(result)
 
         order = {item_id: idx for idx, item_id in enumerate(target_ids)}

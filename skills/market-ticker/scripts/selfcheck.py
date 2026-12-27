@@ -74,18 +74,19 @@ def check_app(root: Path) -> None:
 
 
 def check_daemon(root: Path) -> None:
-    port = 8756
     runtime = root / "daemon.json"
-    if runtime.is_file():
-        try:
-            port = json.loads(runtime.read_text(encoding="utf-8")).get("port") or port
-        except Exception:
-            pass
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=3) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except Exception:
-        bad("后台服务没跑，执行：python -m market_ticker daemon")
+        state = json.loads(runtime.read_text(encoding="utf-8"))
+        if not state.get("alive"):
+            raise ValueError("服务未启动")
+        port = int(state["port"])
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(f"http://127.0.0.1:{port}/api/health", timeout=3) as resp:
+            data = json.load(resp)
+        if not (data.get("ok") and data.get("name") == "market-ticker" and data.get("pid") == state["pid"]):
+            raise ValueError("不是当前安装启动的服务")
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        bad("当前安装的后台服务未响应。请在安装目录的 app 下运行 python -m market_ticker daemon")
         return
     ok(f"后台服务在跑（pid {data.get('pid')}，端口 {port}）")
 
@@ -119,7 +120,8 @@ def show_config(root: Path) -> None:
         return
     watch = data.get("watchlist") or []
     info(f"自选 {len(watch)} 项：{'、'.join(watch) if watch else '（空）'}")
-    info(f"显示方式：{data.get('overlay_mode')}，位置：{(data.get('position') or {}).get('anchor')}")
+    anchor = (data.get("position") or {}).get("anchor", "bottom-right")
+    info(f"显示方式：{data.get('overlay_mode', 'desktop')}，位置：{anchor}")
     info(f"挂件可见：{data.get('overlay_visible', True)}")
 
 

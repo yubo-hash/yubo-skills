@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import os
-import socket
 import sys
 import threading
 import time
@@ -19,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 from . import __version__, catalog
 from .engine import Engine
 from .settings import Settings, local_token, log_path
+from .util import build_opener
 
 TOKEN_HEADER = "X-MT-Token"
 
@@ -281,16 +281,15 @@ def is_running(port: Optional[int] = None) -> bool:
         return False
     if not info.get("alive"):
         return False
-    pid = info.get("pid")
-    if pid:
-        try:
-            os.kill(pid, 0)
-        except OSError:
-            return False
-    target = port or info.get("port") or 8756
-    with socket.socket() as sock:
-        sock.settimeout(1.5)
-        return sock.connect_ex(("127.0.0.1", int(target))) == 0
+    # Windows 上不能用 os.kill(pid, 0) 做存活探测。核对本机服务自己的健康响应。
+    try:
+        target = int(port or info.get("port") or 8756)
+        with build_opener("").open(f"http://127.0.0.1:{target}/api/health", timeout=1.5) as resp:
+            health = json.load(resp)
+        return (health.get("name") == "market-ticker" and health.get("ok") is True
+                and health.get("pid") == info.get("pid"))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
 
 
 def start_detached(port: Optional[int] = None) -> bool:

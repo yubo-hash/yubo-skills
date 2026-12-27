@@ -33,6 +33,17 @@ SKIP_SUFFIX = {".db", ".db-journal", ".db-shm", ".db-wal", ".sqlite", ".sqlite3"
 MAX_BYTES = 3 * 1024 * 1024
 
 
+def read_entry(path):
+    """只对文本统一换行，保留 PNG 等二进制资源的每一个字节。"""
+    data = path.read_bytes()
+    if path.suffix.lower() == ".ps1":
+        return data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    if path.suffix.lower() in {".md", ".py", ".json", ".yaml", ".txt", ".svg",
+                               ".sh", ".js", ".mjs", ".ts", ".tsx", ".css", ".html"}:
+        return data.replace(b"\r\n", b"\n")
+    return data
+
+
 def skipped(path, root):
     """这个文件要不要排除。"""
     if SKIP_PARTS & set(path.relative_to(root).parts):
@@ -65,7 +76,7 @@ def collect_assets(source):
             continue
         if path.is_file():
             if not skipped(path, assets):
-                result.append((path.name, path.read_bytes().replace(b"\r\n", b"\n")))
+                result.append((path.name, read_entry(path)))
         elif path.is_dir():
             members = []
             for member in sorted(path.rglob("*")):
@@ -83,7 +94,7 @@ def zip_bytes(members):
             info = ZipInfo(entry)
             info.create_system = 3
             info.external_attr = 0o100644 << 16
-            archive.writestr(info, path.read_bytes().replace(b"\r\n", b"\n"), ZIP_DEFLATED)
+            archive.writestr(info, read_entry(path), ZIP_DEFLATED)
     return buffer.getvalue()
 
 
@@ -104,7 +115,7 @@ def check_inside(path, source):
 def skill_entries(source):
     for path in collect(source):
         check_inside(path, source)
-        yield path.relative_to(source).as_posix(), path.read_bytes().replace(b"\r\n", b"\n")
+        yield path.relative_to(source).as_posix(), read_entry(path)
     for entry, data in collect_assets(source):
         yield f"assets/{entry}", data
 

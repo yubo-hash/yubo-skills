@@ -84,7 +84,11 @@ def class_support_summary(network: Dict[str, Any]) -> str:
         if info["status"] == "ok":
             lines.append(f"  ✅ {info['label']}：可用（{', '.join(info['reachable'])}）")
         elif info["status"] == "blocked":
-            lines.append(f"  ⛔ {info['label']}：接口被拒绝访问，需要代理")
+            lines.append(f"  ⛔ {info['label']}：接口拒绝访问或限流")
+        elif info["status"] == "unknown":
+            lines.append(f"  … {info['label']}：尚未探测")
+        elif info["status"] == "error":
+            lines.append(f"  ⚠ {info['label']}：数据源返回异常")
         else:
             lines.append(f"  ⚠ {info['label']}：当前网络不支持")
             for key in info.get("unreachable", []):

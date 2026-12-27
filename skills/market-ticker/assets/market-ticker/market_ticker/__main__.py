@@ -45,7 +45,7 @@ def cmd_overlay(args) -> int:
     action = (getattr(args, "action", None) or "").lower()
     if action in ("show", "hide"):
         # 只是改开关，不新起进程；正在跑的挂件一秒内就会自己跟上
-        from .settings import Settings
+        from .settings import Settings, overlay_running
 
         settings = Settings()
         visible = action == "show"
@@ -56,7 +56,10 @@ def cmd_overlay(args) -> int:
             LocalClient().request("/api/overlay", "POST", {"visible": visible})
         except Exception:  # noqa: BLE001
             pass
-        _print(f"桌面挂件已{'显示' if visible else '隐藏'}。")
+        if overlay_running():
+            _print(f"桌面挂件已{'显示' if visible else '隐藏'}。")
+        else:
+            _print("显示开关已更新。挂件进程未运行，请执行 python -m market_ticker overlay。")
         return 0
 
     from .overlay import main as overlay_main
@@ -129,8 +132,10 @@ def cmd_settings(args) -> int:
     client = LocalClient()
     root = tk.Tk()
     root.withdraw()
-    open_settings_window(root, settings, client)
-    root.mainloop()
+    try:
+        root.wait_window(open_settings_window(root, settings, client))
+    finally:
+        root.destroy()
     return 0
 
 
@@ -149,7 +154,14 @@ def cmd_config(args) -> int:
 
     raw = args.value
     current = settings.get(args.key)
-    if isinstance(current, bool):
+    if args.key == "watchlist":
+        entries = json.loads(raw) if raw.lstrip().startswith("[") else raw.split(",")
+        symbols = [catalog.resolve(value) for value in entries if value.strip()]
+        if any(item is None for item in symbols):
+            _print("自选中有无法确定的标的，请先用 catalog 查询代码。")
+            return 1
+        value = list(dict.fromkeys(item["id"] for item in symbols))
+    elif isinstance(current, bool):
         value: Any = str(raw).lower() in ("1", "true", "yes", "on")
     elif isinstance(current, int):
         value = int(raw)
@@ -159,8 +171,6 @@ def cmd_config(args) -> int:
         value = json.loads(raw)
     else:
         value = raw
-    if args.key == "watchlist":
-        value = [x.strip() for x in str(raw).split(",") if x.strip()]
     settings.set(args.key, value)
     _print(f"{args.key} = {settings.get(args.key)}")
     return 0
@@ -232,4 +242,3 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

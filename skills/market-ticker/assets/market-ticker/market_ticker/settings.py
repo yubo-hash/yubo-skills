@@ -26,6 +26,7 @@ DEFAULTS: Dict[str, Any] = {
     "up_color": "red",              # red=红涨绿跌, green=绿涨红跌
     "position": {"anchor": "bottom-right", "dx": -28, "dy": -28},
     "overlay_mode": "desktop",      # desktop=贴桌面(不置顶，不挡窗口) / topmost=置顶
+    "overlay_visible": True,
     "click_through": False,         # 置顶时是否点击穿透
     "show_mascot": True,
     "show_change": True,
@@ -162,6 +163,31 @@ class Settings:
 def overlay_state_path() -> Path:
     """挂件进程把自己的 pid 写在这里，自检脚本据此判断它有没有在跑。"""
     return home_dir() / "overlay.json"
+
+
+def overlay_running() -> bool:
+    """检查挂件进程，避免把配置里的可见开关当成运行状态。"""
+    try:
+        pid = int(json.loads(overlay_state_path().read_text(encoding="utf-8"))["pid"])
+        if pid <= 0:
+            return False
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+
+            kernel = ctypes.WinDLL("kernel32")
+            kernel.OpenProcess.restype = wintypes.HANDLE
+            handle = kernel.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+            if not handle:
+                return False
+            try:
+                return kernel.WaitForSingleObject(wintypes.HANDLE(handle), 0) == 258  # WAIT_TIMEOUT
+            finally:
+                kernel.CloseHandle(wintypes.HANDLE(handle))
+        os.kill(pid, 0)
+        return True
+    except (OSError, KeyError, TypeError, ValueError, OverflowError):
+        return False
 
 
 def write_overlay_state(pid: int) -> None:

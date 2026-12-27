@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from . import __version__, catalog, daemon as daemon_mod, render
 from .engine import Engine
-from .settings import Settings, local_token
+from .settings import Settings, local_token, overlay_running
 from .util import build_opener
 
 PROTOCOL_DEFAULT = "2024-11-05"
@@ -160,10 +160,10 @@ class Backend:
         return self.settings.update(updates)
 
     def overlay(self, action: str) -> Dict[str, Any]:
-        current = self._request("/api/state") or {}
-        visible = current.get("overlay_visible", True)
+        current = self._request("/api/state") or self.settings.all()
+        visible = bool(current.get("overlay_visible", True))
         if action == "status":
-            return {"overlay_visible": visible}
+            return {"overlay_visible": visible, "running": overlay_running()}
         if action == "toggle":
             visible = not visible
         elif action == "show":
@@ -172,9 +172,12 @@ class Backend:
             visible = False
         elif action == "settings":
             data = self._request("/api/overlay", "POST", {"settings_window": True})
-            return {"settings_window": True, "detail": data}
+            return {"detail": (data or {}).get("settings_window") or
+                    {"error": "后台服务未响应，请先启动服务。"}}
         data = self._request("/api/overlay", "POST", {"visible": visible})
-        return {"overlay_visible": visible, "detail": data}
+        if data is None:
+            self.settings.set("overlay_visible", visible)
+        return {"overlay_visible": visible, "running": overlay_running()}
 
 
 # ---------------------------------------------------------------------------
@@ -195,6 +198,14 @@ def tool_ticker_quotes(backend: Backend, args: Dict[str, Any]) -> Dict[str, Any]
     ids = args.get("ids")
     if isinstance(ids, str):
         ids = [x.strip() for x in ids.split(",") if x.strip()]
+    if ids:
+        resolved = []
+        for raw in ids:
+            item = _resolve_symbol(backend, raw)
+            if not item:
+                return _error(f"无法确定标的「{raw}」，请用 ticker_search 查询后指定完整代码。")
+            resolved.append(item["id"])
+        ids = list(dict.fromkeys(resolved))
     force = bool(args.get("refresh"))
     quotes, network = backend.quotes(ids, force=force)
     if not quotes:
@@ -239,6 +250,8 @@ def tool_ticker_remove(backend: Backend, args: Dict[str, Any]) -> Dict[str, Any]
     raw = args.get("symbol") or args.get("id") or ""
     item = _resolve_symbol(backend, raw)
     target = item["id"] if item else raw
+    if target not in backend.watchlist():
+        return _error(f"自选里找不到「{raw}」，请先用 ticker_watchlist 核对。")
     ids = backend.remove(target)
     return _text(f"已移除 {raw}。当前自选 {len(ids)} 个标的。")
 
@@ -271,6 +284,12 @@ def tool_ticker_network(backend: Backend, args: Dict[str, Any]) -> Dict[str, Any
 
 
 def tool_ticker_settings(backend: Backend, args: Dict[str, Any]) -> Dict[str, Any]:
+    def display(key: str, value: Any) -> str:
+        # 自定义地址可能包含认证信息，读写设置时都不回显。
+        if key == "proxy":
+            return "已配置" if value else "未配置"
+        return str(value)
+
     updates: Dict[str, Any] = {}
     mapping = {
         "refresh_seconds": int,
@@ -306,14 +325,18 @@ def tool_ticker_settings(backend: Backend, args: Dict[str, Any]) -> Dict[str, An
             "up_color",
             "show_mascot",
             "show_change",
+            "overlay_visible",
+            "overlay_mode",
+            "click_through",
+            "proxy_mode",
             "proxy",
         ]
         lines = ["当前设置："]
         for key in keys:
-            lines.append(f"  {key} = {current.get(key)}")
+            lines.append(f"  {key} = {display(key, current.get(key))}")
         return _text("\n".join(lines))
     updated = backend.update_settings(updates)
-    changed = ", ".join(f"{k}={v}" for k, v in updates.items())
+    changed = ", ".join(f"{k}={display(k, v)}" for k, v in updates.items())
     return _text(f"已更新设置：{changed}\n（当前自选 {len(updated.get('watchlist', []))} 个标的）")
 
 
@@ -324,8 +347,12 @@ def tool_ticker_overlay(backend: Backend, args: Dict[str, Any]) -> Dict[str, Any
         detail = result.get("detail") or {}
         if detail.get("opened"):
             return _text("已经打开行情挂件的设置窗口，可以选自选标的、改位置和显示方式。")
-        return _text(f"没能打开设置窗口：{detail.get('error') or '未知原因'}")
+        return _error(f"没能打开设置窗口：{detail.get('error') or '未知原因'}")
     visible = result.get("overlay_visible")
+    if not result.get("running"):
+        switch = "开" if visible else "关"
+        return _text(f"挂件进程没有运行，显示开关为{switch}。请进入安装目录的 app 文件夹，"
+                     "运行 python -m market_ticker overlay。")
     state = "已显示" if visible else "已隐藏"
     hint = {
         "show": "桌面挂件已显示。",
@@ -333,7 +360,7 @@ def tool_ticker_overlay(backend: Backend, args: Dict[str, Any]) -> Dict[str, Any
         "toggle": f"桌面挂件{state}。",
         "status": f"桌面挂件当前{state}。",
     }.get(action, f"桌面挂件{state}。")
-    return _text(hint + "（若没反应，可用 install.ps1 启动挂件进程）")
+    return _text(hint)
 
 
 TOOLS: List[Dict[str, Any]] = [

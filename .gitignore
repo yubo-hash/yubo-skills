@@ -1,4 +1,4 @@
-# 只发布供读者直接安装的两个通用包
+# 只发布供读者直接安装的三个通用包
 /packages/*
 !/packages/app-builder-suite.zip
 !/packages/video-downloader.zip

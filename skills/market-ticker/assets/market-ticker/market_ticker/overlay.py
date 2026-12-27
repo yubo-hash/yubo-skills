@@ -87,7 +87,7 @@ ANCHOR_LABELS = [
 ]
 
 
-def open_settings_window(root, settings: Settings, client: LocalClient, on_saved=None) -> None:
+def open_settings_window(root, settings: Settings, client: LocalClient, on_saved=None):
     """弹出设置窗口。root 可以是隐藏的 Tk 根窗口。
 
     注意：Windows 上进程是 DPI 感知的，Tk 的一个"像素"就是一个物理像素，
@@ -133,7 +133,7 @@ def open_settings_window(root, settings: Settings, client: LocalClient, on_saved
 
     frame = ttk.Frame(win)
     frame.pack(fill="both", expand=True, padx=px(16))
-    listbox = tk.Listbox(frame, selectmode="extended", exportselection=False,
+    listbox = tk.Listbox(frame, selectmode="single", exportselection=False,
                          font=("Microsoft YaHei UI", 10), activestyle="none",
                          highlightthickness=0, borderwidth=1)
     scroll = ttk.Scrollbar(frame, orient="vertical", command=listbox.yview)
@@ -141,8 +141,11 @@ def open_settings_window(root, settings: Settings, client: LocalClient, on_saved
     listbox.pack(side="left", fill="both", expand=True)
     scroll.pack(side="right", fill="y")
 
-    current = set(settings.watchlist())
-    entries: List[Dict[str, Any]] = []
+    current = dict.fromkeys(settings.watchlist())
+    entries: Dict[int, Dict[str, Any]] = {}
+
+    def row_text(item):
+        return f"  {'●' if item['id'] in current else '○'} {item['label']}"
 
     def rebuild(keyword: str = "") -> None:
         listbox.delete(0, "end")
@@ -159,21 +162,23 @@ def open_settings_window(root, settings: Settings, client: LocalClient, on_saved
             listbox.insert("end", f"-- {catalog.CLASS_LABELS[cls]} --")
             listbox.itemconfig("end", fg="#999")
             for it in matched:
-                listbox.insert("end", f"  {'●' if it['id'] in current else '○'} {it['label']}")
-                entries.append(it)
+                entries[listbox.size()] = it
+                listbox.insert("end", row_text(it))
 
     def on_select(_e=None) -> None:
-        picked = listbox.curselection()
-        for row in picked:
-            idx = row - 1
-            if 0 <= idx < len(entries):
-                item = entries[idx]
-                if item["id"] in current:
-                    current.discard(item["id"])
-                else:
-                    current.add(item["id"])
-        for pos, it in enumerate(entries):
-            listbox.itemconfig(pos + 1, text=f"  {'●' if it['id'] in current else '○'} {it['label']}")
+        for row in listbox.curselection():
+            item = entries.get(row)
+            if item is None:  # 分组标题
+                continue
+            if item["id"] in current:
+                del current[item["id"]]
+            else:
+                current[item["id"]] = None
+            # Tk Listbox 不支持 itemconfig(text=...)，替换当前行并保留滚动位置。
+            offset = listbox.yview()[0]
+            listbox.delete(row)
+            listbox.insert(row, row_text(item))
+            listbox.yview_moveto(offset)
         listbox.selection_clear(0, "end")
 
     listbox.bind("<<ListboxSelect>>", on_select)
@@ -240,6 +245,15 @@ def open_settings_window(root, settings: Settings, client: LocalClient, on_saved
     btns.pack(fill="x", padx=px(16), pady=px(14))
 
     def save() -> None:
+        try:
+            interval = int(refresh_var.get())
+            if not 5 <= interval <= 3600:
+                raise ValueError()
+        except (ValueError, tk.TclError):
+            from tkinter import messagebox
+
+            messagebox.showerror("刷新间隔", "请输入 5 到 3600 之间的整数。", parent=win)
+            return
         anchor = anchor_var.get()
         for value, label in ANCHOR_LABELS:
             if label == anchor:
@@ -251,8 +265,8 @@ def open_settings_window(root, settings: Settings, client: LocalClient, on_saved
             new_pos.pop("x", None)
             new_pos.pop("y", None)
         updates = {
-            "watchlist": sorted(current),
-            "refresh_seconds": int(refresh_var.get()),
+            "watchlist": list(current),
+            "refresh_seconds": interval,
             "market_type": market_var.get(),
             "up_color": up_var.get(),
             "theme": theme_var.get(),
@@ -262,8 +276,10 @@ def open_settings_window(root, settings: Settings, client: LocalClient, on_saved
             "proxy": proxy_var.get().strip() or None,
             "position": new_pos,
         }
-        settings.update(updates)
-        client.request("/api/settings", "POST", {"settings": updates})
+        if updates["proxy"] != (settings.get("proxy") or None):
+            updates["proxy_mode"] = "custom" if updates["proxy"] else "auto"
+        if client.request("/api/settings", "POST", {"settings": updates}) is None:
+            settings.update(updates)
         if on_saved:
             on_saved()
         win.destroy()
@@ -274,6 +290,7 @@ def open_settings_window(root, settings: Settings, client: LocalClient, on_saved
     win.bind("<Escape>", lambda _e: win.destroy())
     win.lift()
     win.focus_force()
+    return win
 
 
 # --------------------------------------------------------------------- Tk 实现
@@ -323,13 +340,14 @@ class TkOverlay:
         self.label.pack()
         self.label.bind("<ButtonPress-1>", self._on_drag_start)
         self.label.bind("<B1-Motion>", self._on_drag_move)
+        self.label.bind("<ButtonRelease-1>", self._on_drag_end)
         self.label.bind("<Button-3>", self._on_right_click)
         self.label.bind("<Double-Button-1>", lambda _e: self.open_settings())
 
         write_overlay_state(os.getpid())
         self.root.protocol("WM_DELETE_WINDOW", self.quit)
         self._apply_position()
-        self._tick()
+        self.root.after(1000, self._tick)
 
     # ------------------------------------------------------------------ 位置
     def _work_area(self) -> Tuple[int, int, int, int]:
@@ -392,7 +410,7 @@ class TkOverlay:
 
     def _on_right_click(self, event) -> None:
         menu = self.tk.Menu(self.root, tearoff=0)
-        menu.add_command(label="立即刷新", command=self.refresh)
+        menu.add_command(label="立即刷新", command=lambda: self.refresh(force=True))
         menu.add_command(label="设置…", command=self.open_settings)
         menu.add_command(label="隐藏挂件", command=self.hide)
         menu.add_separator()
@@ -405,7 +423,7 @@ class TkOverlay:
     def hide(self) -> None:
         self.visible = False
         self.root.withdraw()
-        self.client.request("/api/overlay", "POST", {"visible": False})
+        self.settings.set("overlay_visible", False)
 
     def show(self) -> None:
         self.visible = True
@@ -429,7 +447,8 @@ class TkOverlay:
     # ------------------------------------------------------------------ 渲染
     def redraw(self) -> None:
         image = self.renderer.render(self.quotes, self.network, self.status_text, shadow=False)
-        rgb = flatten_to_key(image, TRANSPARENT_RGB)
+        key = TRANSPARENT_RGB if self.root_bg == TRANSPARENT_KEY else self.renderer.theme()["card"]
+        rgb = flatten_to_key(image, key)
         self._photo = self.ImageTk.PhotoImage(rgb)
         self.label.configure(image=self._photo, width=rgb.width, height=rgb.height)
         if (rgb.width, rgb.height) != (self._win_w, self._win_h):
@@ -440,8 +459,9 @@ class TkOverlay:
                 self._apply_position()
 
     # ------------------------------------------------------------------ 数据
-    def refresh(self) -> None:
-        data = self.client.request("/api/quotes")
+    def refresh(self, force=False) -> None:
+        data = self.client.request("/api/quotes?force=1" if force else "/api/quotes")
+        self.last_update = time.time()
         if data is None:
             self.status_text = "未连接"
             self.quotes = []
@@ -450,29 +470,22 @@ class TkOverlay:
             return
         self.quotes = data.get("quotes") or []
         self.network = data.get("network") or {}
-        self.last_update = time.time()
         self.status_text = time.strftime("%H:%M")
         self.redraw()
 
     def _tick(self) -> None:
         try:
             now = time.time()
-            state = self.client.request("/api/state")
-            if state is not None:
-                should_show = bool(state.get("overlay_visible", True))
-                if should_show and not self.visible:
-                    self.show()
-                elif not should_show and self.visible:
-                    self.hide()
+            should_show = bool(self.settings.get("overlay_visible", True))
+            if should_show and not self.visible:
+                self.show()
+            elif not should_show and self.visible:
+                self.visible = False
+                self.root.withdraw()
 
             interval = max(int(self.settings.get("refresh_seconds", 30)), 5)
             if now - self.last_update >= interval:
                 self.refresh()
-            elif now - self.last_update >= 1 and self.status_text and self.quotes:
-                new_time = time.strftime("%H:%M")
-                if new_time != self.status_text:
-                    self.status_text = new_time
-                    self.redraw()
         except Exception:  # noqa: BLE001 - 挂件不能因为一次异常就崩掉
             pass
         self.root.after(1000, self._tick)
@@ -529,6 +542,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
-
-

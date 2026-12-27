@@ -1,6 +1,6 @@
 {
   "name": "market-ticker",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "桌面行情挂件：在桌面显示 ETH/USDT、BTC、A 股、黄金、基金等行情，可自选币种；网络不支持某类资产时会明确说明。提供 MCP 工具，供 Codex / MiniMax Code / z code / workbuddy / 豆包等 Agent 调用。",
   "author": {
     "name": "market-ticker"
@@ -26,7 +26,7 @@
   "interface": {
     "displayName": "行情挂件",
     "shortDescription": "桌面显示币价、A股、黄金、基金行情",
-    "longDescription": "在桌面右上角显示一个置顶小挂件，实时刷新 ETH/USDT、BTC 等加密货币以及 A 股指数、个股、黄金、基金行情。可以自由勾选要展示的标的。如果当前网络访问不了某类资产（比如加密货币交易所被阻断），会直接显示「当前网络不支持」并说明原因，不会假装有数据。挂件的增删标的、刷新间隔、配色都能在设置里改，也可以直接用自然语言让 Agent 帮你改。",
+    "longDescription": "在桌面右下角查看自选行情。支持 ETH/USDT 永续合约与现货、A 股、黄金和基金。可拖动、隐藏或置顶，Windows 置顶时可选点击穿透。取价失败时可查询来源和原因。",
     "developerName": "market-ticker",
     "category": "Productivity",
     "capabilities": [
@@ -35,7 +35,7 @@
       "Write"
     ],
     "defaultPrompt": [
-      "把 ETH/USDT 和 BTC/USDT 加到我的行情挂件里",
+      "只显示 ETH/USDT 和伦敦金",
       "现在 ETH 多少钱？涨了还是跌了？",
       "我的电脑当前网络能看加密货币行情吗？",
       "在挂件里加上上证指数、伦敦金和沪深300ETF",

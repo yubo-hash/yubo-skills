@@ -243,7 +243,7 @@ _ROUTE_CACHE: Dict[str, str] = {}   # host -> 实际走通的线路
 def _proxy_token(proxy: Optional[str]) -> str:
     if proxy is None:
         return "__system__"
-    return "__direct__" if proxy == "" else proxy
+    return "__direct__" if proxy == "" else "__custom__"
 
 
 def proxy_candidates(
@@ -267,8 +267,9 @@ def proxy_candidates(
     host = urllib.parse.urlparse(url).hostname or ""
     ordered: List[Optional[str]] = []
     cached = _ROUTE_CACHE.get(host)
-    if cached is not None:
-        ordered.append(None if cached == "__system__" else ("" if cached == "__direct__" else cached))
+    # 自动模式只复用系统代理或直连，不能继续使用已取消的自定义代理。
+    if cached in ("__system__", "__direct__"):
+        ordered.append(None if cached == "__system__" else "")
     pair: List[Optional[str]] = ["", None] if prefer == "direct" else [None, ""]
     for item in pair:
         if item not in ordered:

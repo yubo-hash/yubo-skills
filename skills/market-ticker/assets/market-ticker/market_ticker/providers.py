@@ -348,7 +348,7 @@ def _sina_quote(fields: List[str], item: Dict[str, Any]) -> Quote:
         raise FetchError(NetKind.NOT_FOUND, "新浪没有返回该标的")
     pct = (price - prev) / prev * 100 if prev else None
     name = fields[layout[4]] if len(fields) > layout[4] else item.get("label")
-    currency = "CNY" if kind == "cn" else "USD"
+    currency = "CNY" if kind in ("cn", "gds") else "USD"
     return Quote(price, pct, currency, "sina", {"name": name})
 
 
@@ -535,12 +535,12 @@ class Provider:
                 "status": NetKind.BAD_DATA,
                 "message": f"探测失败：{exc}",
             }
-        if not text or text.strip() == "":
+        if not text or not text.strip() or text.lstrip().startswith("<"):
             return {
                 "key": self.key,
                 "name": self.name,
-                "status": NetKind.UNREACHABLE,
-                "message": "接口可达但返回空内容",
+                "status": NetKind.BAD_DATA,
+                "message": "接口可达但返回空内容或网页",
             }
         return {"key": self.key, "name": self.name, "status": NetKind.OK, "message": "正常"}
 
@@ -636,7 +636,7 @@ _reg(
     Provider(
         "eastmoney",
         "东方财富",
-        ("index", "stock", "fund", "gold"),
+        ("index", "stock", "fund"),
         "https://push2.eastmoney.com/api/qt/ulist.np/get?fields=f12,f13,f14&secids=1.000001",
         probe_headers=EM_HEADERS,
         fetch=_eastmoney,
@@ -648,7 +648,7 @@ _reg(
     Provider(
         "tencent",
         "腾讯财经",
-        ("index", "stock", "fund"),
+        ("index", "stock", "fund", "gold"),
         "https://qt.gtimg.cn/q=sh000001",
         probe_headers={"Referer": "https://gu.qq.com/"},
         probe_encoding="gbk",
@@ -704,11 +704,11 @@ def providers_for(item: Dict[str, Any], settings: Dict[str, Any]) -> List[str]:
             base_order = ["coingecko"]
         else:
             market = settings.get("market_type", "perp")
+            # USD 美元参考价不能替代 USDT 交易对，更不能冒充永续合约。
             base_order = [
                 f"binance_{market}",
                 f"okx_{market}",
                 f"bybit_{market}",
-                "coingecko",
             ]
     elif cls in ("index", "stock"):
         # 实测腾讯、新浪最稳；东方财富 push2 经常抽风，放最后兜底

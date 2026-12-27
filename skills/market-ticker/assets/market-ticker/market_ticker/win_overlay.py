@@ -288,6 +288,9 @@ class WinOverlay:
         self._last_update = 0.0
         self._fetching = False
         self._force_refresh = False
+        self._last_position = None
+        self._quote_options = None
+        self._style_options = None
         self._visible = True
         self._pos: Tuple[int, int] = (0, 0)
         self._size: Tuple[int, int] = (0, 0)
@@ -441,21 +444,22 @@ class WinOverlay:
     # ------------------------------------------------------------------ 数据
     def _on_timer(self) -> None:
         self._apply_settings()
-        # 置顶模式下每 5 秒把自己抬回最前，
+        # 置顶模式下每 3 秒把自己抬回最前，
         # 免得被别的置顶浮层（比如聊天软件的小窗）盖住找不到。
         self._tick_count = getattr(self, "_tick_count", 0) + 1
         if self._mode == "topmost" and self._visible and self._tick_count % 3 == 0:
             self._move()
         interval = max(int(self.settings.get("refresh_seconds", 30)), 5)
         now = time.time()
-        if self._force_refresh or (now - self._last_update >= interval and not self._fetching):
+        if not self._fetching and (self._force_refresh or now - self._last_update >= interval):
+            force = self._force_refresh
             self._force_refresh = False
             self._fetching = True
-            threading.Thread(target=self._fetch, name="mt-fetch", daemon=True).start()
+            threading.Thread(target=self._fetch, args=(force,), name="mt-fetch", daemon=True).start()
 
-    def _fetch(self) -> None:
+    def _fetch(self, force=False) -> None:
         try:
-            data = self.client.request("/api/quotes")
+            data = self.client.request("/api/quotes?force=1" if force else "/api/quotes")
             if data is None:
                 payload = {"error": "未连接"}
             else:
@@ -475,21 +479,22 @@ class WinOverlay:
                 payload = self._data_queue.get_nowait()
             except queue.Empty:
                 break
+            self._last_update = time.time()
             if "error" in payload:
                 self.status_text = "未连接"
                 self.quotes = []
+                self.network = {}
             else:
                 data = payload["data"]
                 self.quotes = data.get("quotes") or []
                 self.network = data.get("network") or {}
-                self.last_update = time.time()
                 self.status_text = time.strftime("%H:%M")
         self._render()
 
     # ------------------------------------------------------------------ 设置
     def _apply_settings(self) -> None:
         mode = str(self.settings.get("overlay_mode", "desktop"))
-        click = bool(self.settings.get("click_through", False))
+        click = mode == "topmost" and bool(self.settings.get("click_through", False))
         visible = bool(self.settings.get("overlay_visible", True))
         if mode != self._mode:
             self._mode = mode
@@ -500,11 +505,23 @@ class WinOverlay:
         if visible != self._visible:
             self._visible = visible
             user32.ShowWindow(self.hwnd, 5 if visible else 0)
+            if visible:
+                self._move()
         # 位置被外部改了（比如设置里换了锚点）就重新摆一次
         pos = self.settings.get("position") or {}
-        if pos.get("anchor") == "free" and (pos.get("x"), pos.get("y")) != self._pos:
-            self._pos = (int(pos.get("x", 0)), int(pos.get("y", 0)))
-            self._move()
+        if not self._dragging and pos != self._last_position:
+            self._last_position = dict(pos)
+            if self._placed:
+                self._place()
+        options = (self.settings.watchlist(), self.settings.get("market_type"),
+                   self.settings.get("proxy_mode"), self.settings.get("proxy"))
+        if self._quote_options is not None and self._quote_options != options:
+            self._force_refresh = True
+        self._quote_options = options
+        style = tuple(self.settings.get(key) for key in ("opacity", "up_color", "theme", "show_change"))
+        if self._style_options is not None and self._style_options != style:
+            self._render()
+        self._style_options = style
 
     def _update_ex_style(self) -> None:
         ex = user32.GetWindowLongW(self.hwnd, GWL_EXSTYLE)
@@ -707,7 +724,3 @@ class WinOverlay:
         elif cmd == ID_QUIT:
             self._running = False
             user32.PostMessageW(self.hwnd, WM_CLOSE, 0, 0)
-
-
-
-

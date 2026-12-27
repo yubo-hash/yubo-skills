@@ -172,7 +172,7 @@ def _build() -> List[Dict[str, Any]]:
                 "base": base,
                 "quote": quote,
                 "coingecko": cg,
-                "aliases": alias,
+                "aliases": alias + [base + quote, base + "-" + quote],
             }
         )
     for base, quote, cg, alias in _CRYPTO_PEG:
@@ -270,7 +270,6 @@ for _item in CATALOG:
         _item["label"],
         _item.get("code", ""),
         _item.get("base", ""),
-        _item.get("quote", ""),
     ]
     _keys.extend(_item.get("aliases", []))
     _SEARCH_INDEX.append((_item, [_norm(k) for k in _keys if k]))
@@ -279,17 +278,16 @@ for _item in CATALOG:
 def search(query: str, cls: Optional[str] = None, limit: int = 20) -> List[Dict[str, Any]]:
     """模糊搜索标的。空查询返回全部（可按类别过滤）。"""
     q = _norm(query or "")
+    exact: List[Dict[str, Any]] = []
     results: List[Dict[str, Any]] = []
     for item, keys in _SEARCH_INDEX:
         if cls and item["cls"] != cls:
             continue
-        if not q:
+        if q in keys:
+            exact.append(item)
+        elif not q or any(q in key for key in keys):
             results.append(item)
-        elif any(q in key or key in q for key in keys):
-            results.append(item)
-        if len(results) >= limit:
-            break
-    return results
+    return (exact + results)[:max(0, limit)]
 
 
 def resolve(query: str) -> Optional[Dict[str, Any]]:
@@ -309,8 +307,8 @@ def resolve(query: str) -> Optional[Dict[str, Any]]:
             if len(same) == 1:
                 return same[0]
         return exact[0]
-    partial = search(query, limit=1)
-    return partial[0] if partial else None
+    partial = search(query, limit=2)
+    return partial[0] if len(partial) == 1 else None
 
 
 def by_class(cls: str) -> List[Dict[str, Any]]:

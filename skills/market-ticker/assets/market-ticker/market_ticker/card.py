@@ -150,35 +150,30 @@ class CardRenderer:
 
         labels = [short_text(q.get("label") or q.get("id") or "", f_label, measure, px(132)) for q in rows]
         prices = [price_text(q) for q in rows]
+        show_change = self.settings.get("show_change", True)
         pct_strs = []
         for q in rows:
             if q.get("status") == "ok":
-                pct_strs.append(render.format_pct(q.get("change_pct")))
+                pct_strs.append(render.format_pct(q.get("change_pct")) if show_change else "")
             elif q.get("status") == "unsupported":
-                pct_strs.append("不支持")
+                pct_strs.append("网络不支持")
             else:
-                pct_strs.append("离线")
+                pct_strs.append("获取失败")
 
         label_w = max([measure(x, font=f_label) for x in labels], default=0)
         price_w = max([measure(x, font=f_price) for x in prices], default=0)
-        pct_w = max([measure(x, font=f_pct) for x in pct_strs], default=0)
+        pct_fonts = [f_pct if q.get("status") == "ok" else f_small for q in rows]
+        pct_w = max((measure(x, font=f) for x, f in zip(pct_strs, pct_fonts)), default=0)
 
-        pill_w = pct_w + pill_pad * 2
+        pill_w = pct_w + pill_pad * 2 if pct_w else 0
         gap1 = px(10)
-        gap2 = px(8)
+        gap2 = px(8) if pill_w else 0
         content_w = pad * 2 + label_w + gap1 + price_w + gap2 + pill_w
         min_w = px(196)
         max_w = px(320)
         W = int(max(min_w, min(max_w, content_w)))
 
-        unsupported_cls = [
-            info["label"]
-            for info in ((network or {}).get("classes") or {}).values()
-            if info.get("status") == "unsupported"
-        ]
-        footer_h = px(18) if unsupported_cls else 0
-
-        H = int(pad + header_h + gap + max(len(rows), 1) * row_h + footer_h + pad - px(2))
+        H = int(pad + header_h + gap + max(len(rows), 1) * row_h + pad - px(2))
 
         # 卡片本体：圆角之外的区域 alpha 为 0
         card = Image_.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -192,14 +187,16 @@ class CardRenderer:
         draw.text((pad, pad), "行情", font=f_title, fill=theme["text"] + (255,), anchor="la")
         draw.text(
             (W - pad, pad + px(1)), status_text or "实时",
-            font=f_time, fill=theme["muted"] + (255,), anchor="ra",
+            font=f_time if status_text and status_text.isascii() else f_small,
+            fill=theme["muted"] + (255,), anchor="ra",
         )
 
         top = pad + header_h + gap
         if not rows:
-            draw.multiline_text(
-                (W // 2, top + row_h), "还没有自选标的\n右键 → 设置 添加",
-                font=f_small, fill=theme["muted"] + (255,), anchor="ma", align="center",
+            draw.text(
+                (W // 2, top + row_h // 2),
+                "请检查后台服务" if status_text == "未连接" else "右键打开设置，添加自选标的",
+                font=f_small, fill=theme["muted"] + (255,), anchor="mm",
             )
         else:
             for i, q in enumerate(rows):
@@ -208,6 +205,8 @@ class CardRenderer:
                 draw.text((W - pad - pill_w - gap2, cy), prices[i], font=f_price,
                           fill=theme["text"] + (255,), anchor="rm")
 
+                if not pct_strs[i]:
+                    continue
                 status = q.get("status")
                 if status == "ok":
                     sign = render.change_sign(q.get("change_pct"))
@@ -221,15 +220,8 @@ class CardRenderer:
                 y0 = cy - pill_h // 2
                 draw.rounded_rectangle([x0, y0, x0 + pill_w, y0 + pill_h], radius=pill_h // 2,
                                        fill=fill + (255,))
-                draw.text((x0 + pill_w // 2, cy), pct_strs[i], font=f_pct,
+                draw.text((x0 + pill_w // 2, cy), pct_strs[i], font=pct_fonts[i],
                           fill=color + (255,), anchor="mm")
-
-            if unsupported_cls:
-                draw.text(
-                    (pad, H - pad + px(1)),
-                    "⚠ 当前网络不支持：" + "、".join(unsupported_cls),
-                    font=f_small, fill=theme["muted"] + (255,), anchor="la",
-                )
 
         if not shadow:
             return _downsample(card, ss)

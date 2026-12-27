@@ -1,10 +1,11 @@
 """校验技能源码和公开下载包。只使用标准库。
 
-python install/validate_skill.py 检查全部技能、做软件套件和视频下载包。
+python install/validate_skill.py 检查全部技能和三个公开下载包。
 python install/validate_skill.py app-doctor 只检查指定技能及其本地单包。
 """
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -126,6 +127,11 @@ def check_zip(zip_path, skill_name, errors, *, bundle=()):
                            f"{zip_path.name}:SKILL.md", errors)
             expected = dict(skill_entries(ROOT / "skills" / skill_name))
         expected["LICENSE"] = (ROOT / "LICENSE").read_bytes()
+        for name in names:
+            if name.endswith(".png") and name in expected:
+                folder = ROOT / "skills" if bundle else ROOT / "skills" / skill_name
+                if archive.read(name) != (folder / name).read_bytes():
+                    errors.append(f"{zip_path.name}: {name} 图片内容在打包时被改写")
         different = set(expected).symmetric_difference(names)
         different.update(name for name in set(expected).intersection(names)
                          if archive.read(name) != expected[name])
@@ -150,6 +156,15 @@ def main():
             errors.append(f"{name}: 缺少 SKILL.md")
             continue
         check_skill_md(skill_md.read_bytes().decode("utf-8"), name, f"{name}/SKILL.md", errors)
+        example = skill_md.with_name("settings.example.json")
+        if example.is_file():
+            try:
+                json.loads(example.read_text(encoding="utf-8"))
+            except ValueError as exc:
+                errors.append(f"{name}/{example.name}: {exc}")
+        preview = skill_md.parent / "assets" / "preview.png"
+        if preview.is_file() and not preview.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+            errors.append(f"{name}: preview.png 格式错误")
         if args.skill or name in SINGLES:
             check_zip(ROOT / "packages" / f"{name}.zip", name, errors)
             checked.append(f"{name}.zip")
