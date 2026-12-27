@@ -1,0 +1,17 @@
+{
+  "name": "market-ticker-local",
+  "plugins": [
+    {
+      "name": "market-ticker",
+      "source": {
+        "source": "local",
+        "path": "./plugins/market-ticker"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

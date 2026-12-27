@@ -21,7 +21,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_NAME = "app-builder-suite"
 INCLUDE = ("SKILL.md", "README.md", "settings.example.json", "agents/openai.yaml",
-           "scripts/*.py", "scripts/requirements.txt", "references/*.md", "tests/test_*.py")
+           "scripts/*.py", "scripts/*.ps1", "scripts/*.sh", "scripts/requirements.txt",
+           "references/*.md", "tests/test_*.py")
 
 # 打包时要跳过的目录：装依赖后的产物和缓存不进包。
 SKIP_PARTS = {"node_modules", "__pycache__", ".venv", "dist", "build", ".pytest_cache",

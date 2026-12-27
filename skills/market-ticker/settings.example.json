@@ -1,0 +1,19 @@
+{
+  "watchlist": [
+    "crypto.eth.usdt",
+    "gold.hf.xau"
+  ],
+  "refresh_seconds": 45,
+  "market_type": "perp",
+  "theme": "dark",
+  "opacity": 0.94,
+  "up_color": "red",
+  "overlay_mode": "topmost",
+  "click_through": false,
+  "position": {
+    "anchor": "bottom-right",
+    "dx": -28,
+    dy": -28
+  },
+  "proxy_mode": "auto"
+}

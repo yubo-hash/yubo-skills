@@ -17,7 +17,7 @@ else:
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITE = ("app-from-zero", "app-doctor", "oss-reuse")
-SINGLES = ("video-downloader",)
+SINGLES = ("video-downloader", "market-ticker")
 
 # 平台解析时只认顶层字段，缺一个就会报「缺少 xxx」
 REQUIRED = ("name", "version", "display_name", "display_name_en",

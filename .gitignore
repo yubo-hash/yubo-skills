@@ -2,6 +2,7 @@
 /packages/*
 !/packages/app-builder-suite.zip
 !/packages/video-downloader.zip
+!/packages/market-ticker.zip
 
 # 本地上架资料、头像和专用打包工具
 /packages/workbuddy/
@@ -9,6 +10,7 @@
 /install/pack_workbuddy.py
 /assets/app-from-zero.svg
 /assets/video-downloader.svg
+/assets/avatar-*
 
 # Python 缓存与虚拟环境
 __pycache__/

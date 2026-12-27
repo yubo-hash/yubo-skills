@@ -4,7 +4,7 @@
 
 ## 技能目录
 
-一个可单独安装的技能占一个目录。做软件套件由 `app-from-zero`、`app-doctor` 和 `oss-reuse` 组成。视频下载单独放在 `video-downloader`。
+一个可单独安装的技能占一个目录。做软件套件由 `app-from-zero`、`app-doctor` 和 `oss-reuse` 组成。视频下载和桌面行情挂件各自单独放在 `video-downloader` 和 `market-ticker`。
 
 ```text
 skills/<技能名>/
@@ -12,7 +12,7 @@ skills/<技能名>/
 ├── README.md              # 给用户看的安装步骤、示例和常见问题
 ├── agents/openai.yaml     # 可选的界面信息
 ├── settings.example.json  # 可公开的配置样例
-├── scripts/               # 技能调用的脚本
+├── scripts/               # 技能调用的脚本（安装脚本、自检脚本也在这里）
 ├── references/            # 按需查看的说明
 ├── assets/                # 模板、示例和其他运行资源
 └── tests/                 # 离线测试
@@ -41,6 +41,7 @@ python -m pytest skills -q -rs
 ```bash
 python install/pack.py --bundle app-from-zero app-doctor oss-reuse
 python install/pack.py video-downloader
+python install/pack.py market-ticker
 python install/validate_skill.py
 ```
 
@@ -48,6 +49,7 @@ python install/validate_skill.py
 | --- | --- |
 | [app-builder-suite.zip](packages/app-builder-suite.zip?raw=true) | 三个独立的技能文件夹和 LICENSE。每个文件夹里都有 `SKILL.md`。报修模板 `assets/starter.zip` 由初始化脚本自动展开。 |
 | [video-downloader.zip](packages/video-downloader.zip?raw=true) | 根目录下的 `SKILL.md`、`scripts/`、`references/` 和配套文件。 |
+| [market-ticker.zip](packages/market-ticker.zip?raw=true) | 根目录下的 `SKILL.md`、`scripts/`、`references/`；程序源码在 `assets/market-ticker.zip` 里，安装脚本会展开。 |
 
 校验脚本默认核对所有技能入口和以上两个下载包。想单独试一个技能时，可以按下面的例子生成、检查本地单包。
 
@@ -60,6 +62,7 @@ python install/validate_skill.py app-doctor
 
 - [ ] 首页的下载入口、使用示例和目录名一致，解压后能按说明运行。
 - [ ] 用 [打包脚本](install/pack.py) 生成公开 ZIP。新增资源类型时检查打包清单，确认模板内没有个人资料或开发环境文件。
-- [ ] `packages/` 只提交上表的两个文件。其他本地打包结果、上架资料和头像留在本机。
+- [ ] `packages/` 只提交上表的公开包。其他本地打包结果、上架资料和头像留在本机。
+- [ ] 带完整程序的技能（目前是 `market-ticker`）要确认：`assets/` 里的程序目录在打包后会压成同名 `.zip`，安装脚本两种形态都能用。
 - [ ] 用 `git diff --cached --stat` 核对待提交文件。不要提交 `.env`、`settings.local.json`、密钥、数据库、下载结果或测试截图。
 - [ ] 提交标题采用 Conventional Commits，例如 `fix(skills): 修复报修单保存后刷新丢失的问题`。正文写明原因和验证结果。

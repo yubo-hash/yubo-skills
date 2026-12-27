@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "market-ticker": {
+      "command": "python",
+      "args": ["-m", "market_ticker", "mcp"],
+      "env": {
+        "PYTHONPATH": "PYTHONPATH_PLACEHOLDER",
+        "PYTHONIOENCODING": "utf-8"
+      },
+      "enabled": true,
+      "startup_timeout_sec": 30
+    }
+  }
+}
